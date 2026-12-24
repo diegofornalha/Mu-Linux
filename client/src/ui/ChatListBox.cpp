@@ -143,6 +143,7 @@ DWORD g_ChatListBox_ActiveID  = 0;   // dword_55C9B88 — active widget id (keyb
 // Payload del nodo de historial (offsets relativos a node + 8).
 constexpr int kChatNodeName    = 0;     // remitente, 40 bytes + NUL (0.97.40; 11 en el binario)
 constexpr int kChatNodeText    = 41;    // mensaje[256]           (0x0B en el binario)
+constexpr int kChatNodeMore    = 297;   // 1 = sigue el mensaje de la fila de arriba (byte de relleno)
 constexpr int kChatNodeKind    = 300;   // canal DWORD            (0x10C)
 constexpr int kChatNodeExtra   = 304;   // DWORD extra            (0x110)
 constexpr int kChatNodeLines   = 308;   // líneas / desvanecido   (0x114)
@@ -1320,7 +1321,8 @@ static int __fastcall ChatLB_renderLine(DWORD* self, int /*edx*/, int row)
     {
         const char* node = (const char*)ChatLBNode_Data(ChatWidget_Pointers(self).cursor);
         DWORD t = *(const DWORD*)(node + kChatNodeKind);
-        if (t == 1 || t == 2 || (!node[kChatNodeName] && node[kChatNodeText])) return 0;
+        // La segunda línea de un mensaje largo tampoco lleva remitente, pero es chat.
+        if (t == 1 || t == 2 || (!node[kChatNodeName] && node[kChatNodeText] && !node[kChatNodeMore])) return 0;
     }
     if (!g_bUseChatListBox) {
         int extra = *(int*)(ChatLBNode_Data(ChatWidget_Pointers(self).cursor) + kChatNodeLines);
@@ -1683,6 +1685,7 @@ static void __fastcall ChatLB_AddText(DWORD* self, int /*edx*/,
     dword_55C9708 = extra;
     dword_55C9704 = kind;
     dword_55C970C = 0;
+    g_ChatStagingBuf[kChatNodeMore] = 0;
 
     void** vt = ChatWidget_GetVTable(self);
 
@@ -1707,8 +1710,10 @@ static void __fastcall ChatLB_AddText(DWORD* self, int /*edx*/,
                 if (ln == 0) continue;     // IDA: `if (v24[0])` salta solo el alta
                 break;                     // IDA: `if (!v27[0]) goto LABEL_42`
             }
-            if (ln == 1)
+            if (ln == 1) {
                 *(char*)&byte_55C95F8 = 0;
+                g_ChatStagingBuf[kChatNodeMore] = *src != 0;
+            }
             strncpy((char*)&byte_55C9603, lines[ln], 0x100);
 
             ChatLBNode* node = ChatLBNode_InsertFront(ChatWidget_Pointers(self).list2, kChatPayloadSize);
