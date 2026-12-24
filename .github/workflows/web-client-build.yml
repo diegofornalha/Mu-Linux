@@ -1,0 +1,52 @@
+name: Web client (build do servidor)
+
+# Compila o cliente web (/jugar) com os dados do servidor e publica o build
+# (main.html, main.js, main.wasm e a variante asyncify) como artefato.
+on:
+  push:
+    branches: [web-client-build]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SERVER_HOST: 127.0.0.1
+  SERVER_KEY: 12dd38de2b3641a9e27a288ed8ef8c206d0bd354bf7d0c7591f60c980cb58459
+  CUSTOMER_NAME: MuLinux
+  SERVER_SERIAL: TbYehR2hFUPBKgZj
+  CLIENT_VERSION: 0.97.40
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ferramentas
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Emscripten
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk "$HOME/emsdk"
+          cd "$HOME/emsdk" && ./emsdk install latest && ./emsdk activate latest
+      - name: Compilar
+        working-directory: client
+        run: |
+          source "$HOME/emsdk/emsdk_env.sh"
+          out="$GITHUB_WORKSPACE/web-out"
+          mkdir -p "$out"
+          for preset in web-release web-release-asyncify; do
+            cmake --preset "$preset" -B "$GITHUB_WORKSPACE/build/$preset" \
+              "-DMU_CONNECT_SERVER=$SERVER_HOST:44405" "-DMU_GAME_SERVER=$SERVER_HOST:55901" \
+              "-DMU_SERVER_KEY=$SERVER_KEY" "-DMU_CUSTOMER_NAME=$CUSTOMER_NAME" \
+              "-DMU_SERVER_SERIAL=$SERVER_SERIAL" "-DMU_CLIENT_VERSION=$CLIENT_VERSION" \
+              "-DMU_OUTPUT_DIR=$out"
+            cmake --build "$GITHUB_WORKSPACE/build/$preset" --config Release --target mu97k --parallel 4
+          done
+          rm -f "$out"/main.map "$out"/main.pdb
+          ls -la "$out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-out
+          path: web-out
+          retention-days: 7
