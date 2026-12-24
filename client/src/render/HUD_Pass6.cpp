@@ -34,6 +34,7 @@
 #include "game/item/ItemGlow.h"
 #include "ui/ChatListBox.h"
 #include "ui/MoveList.h"
+#include "ui/StatPointButtons.h"
 #include "net/NetText.h"
 #include "game/party/Party.h"
 #include "game/entity/EntityName.h"
@@ -933,6 +934,31 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
         GL_DrawTexture(pressed ? 0x121 : 0x120,
                      btnX, btnY, 24.0f, 24.0f,
                      0.0f, 0.0f, 0.75f, 0.75f, 1, 1);
+
+        // DESVIACION: botón "+100" (o los puntos que queden).  Como el [+], acá
+        // sólo se dibuja; el click está en CharacterInfo_HitTest.
+        const float bulkX = (float)(iPosX + StatPointButtons::BulkX);
+        const float bulkW = (float)StatPointButtons::BulkWidth;
+        const float bulkH = (float)StatPointButtons::BulkHeight;
+        const bool bulkHover = (float)MouseX >= bulkX && (float)MouseX < bulkX + bulkW &&
+                               (float)MouseY >= btnY && (float)MouseY < btnY + bulkH;
+        const bool bulkPressed = bulkHover && (MouseLButtonPush != 0 || MouseLButtonPop != 0);
+        EnableAlphaTest(true);
+        BufferedDraw::Color4f(0.72f, 0.58f, 0.30f, 1.0f);    // borde dorado
+        GL_DrawRect(bulkX, btnY + 2.0f, bulkW, bulkH - 4.0f);
+        if (bulkPressed)    BufferedDraw::Color4f(0.05f, 0.20f, 0.40f, 1.0f);
+        else if (bulkHover) BufferedDraw::Color4f(0.20f, 0.55f, 0.95f, 1.0f);
+        else                BufferedDraw::Color4f(0.12f, 0.36f, 0.66f, 1.0f);
+        GL_DrawRect(bulkX + 1.0f, btnY + 3.0f, bulkW - 2.0f, bulkH - 6.0f);
+        GL_ResetState();
+        EnableAlphaTest(true);
+        BufferedDraw::Color3f(1.0f, 1.0f, 1.0f);
+        char bulkText[16];
+        Platform::TextFormat(bulkText, "+%d", StatPointButtons::BulkPoints(availPts));
+        m_dwBackColor = 0;
+        m_dwTextColor = 0xFFFFFFFFu;
+        RenderText((int)bulkX, (int)btnY + 6, bulkText,
+                   (int)bulkW * (int)gWindow.GetWidth() / 0x280, 1, 0);
     };
 
     // ── Strength row + Damage range ─────────────────────────────────────────

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include "stdafx.h"
 #include "ui/ChatListBox.h"
+#include "ui/StatPointButtons.h"
 extern "C" const char* Guild_GetMarkName(int row);
 #include "render/text/TextCore.h"
 #include "game/party/Party.h"
@@ -380,6 +381,17 @@ void __cdecl CharacterInfo_HitTest(void) {
                 PlayBuffer(0x19, 0, 0);
                 iX = MouseX;
                 iY = MouseY;
+            }
+            // DESVIACION: botón "+100" al lado del [+].
+            const int bulkX = (int)CharacterInfoStartX + StatPointButtons::BulkX;
+            if (iX >= bulkX && iX < bulkX + StatPointButtons::BulkWidth &&
+                iY >= rowY && iY < rowY + StatPointButtons::BulkHeight &&
+                IsClickPushed()) {
+
+                MouseLButtonPush = '\0';
+                const int available = *(unsigned short*)((BYTE*)CharacterAttribute + 0x54);
+                StatPointButtons::Send(iRow, StatPointButtons::BulkPoints(available));
+                PlayBuffer(0x19, 0, 0);
             }
             iRowAccum += 60;   // IDA `v8 += 60` (4 filas: Str/Agi/Vit/Ene)
             iRow++;

@@ -8,6 +8,7 @@
 #include "functions.h"
 #include "net/Net.h"
 #include "game/item/Skins.h"
+#include "ui/StatPointButtons.h"
 
 // SendChat @ 0x004C1B90
 // Sends a chat message packet to server.
@@ -19,6 +20,8 @@
 //   5. Build C1 packet with XOR encryption using 32-byte key
 //   6. Net_Send the encrypted chat packet
 bool __cdecl Chat_TryFortniteCommand(const char* text);
+
+static void SendChatPacket(const char* Text);
 
 void __cdecl SendChat(char* Text) {
     // 0x004C1B90 — Sends chat message packet to server (454 lines decompiled).
@@ -105,6 +108,20 @@ void __cdecl SendChat(char* Text) {
         }
     }
 
+    SendChatPacket(Text);
+}
+
+// Sin el límite de frecuencia ni el control de repetidos de SendChat: varios
+// clicks seguidos mandan el mismo comando.
+void StatPointButtons::Send(int stat, int amount) {
+    static const char* const kCommands[] = { "/str", "/agi", "/vit", "/ene" };
+    if (stat < 0 || stat >= 4 || amount <= 0) return;
+    char text[32];
+    snprintf(text, sizeof(text), "%s %d", kCommands[stat], amount);
+    SendChatPacket(text);
+}
+
+static void SendChatPacket(const char* Text) {
     // Build chat packet
     BYTE pkt[0x400];
     memset(pkt, 0, sizeof(pkt));
