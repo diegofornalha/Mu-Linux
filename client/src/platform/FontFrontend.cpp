@@ -55,6 +55,15 @@ void CFont::Create(DWORD windowWidth)
     const UserFontSettings& cfg = gUserSettings.GetFont();
 #ifndef _WIN32
     m_Height = cfg.present ? cfg.height : windowWidth == 800 ? 13 : windowWidth == 1024 ? 14 : windowWidth >= 1280 ? 15 : 12;
+#ifdef __EMSCRIPTEN__
+    // En el navegador se dibuja a la resolución real de la pantalla (Retina,
+    // 4K): con el tope de 15 px la letra quedaba chica.  Crece con el alto,
+    // algo menos que la interfaz (12 px cada 480), para no desbordar cuadros.
+    if (!cfg.present) {
+        const int scaled = (int)(gWindow.GetHeight() / 50);
+        if (scaled > m_Height) m_Height = scaled > 28 ? 28 : scaled;
+    }
+#endif
     CreatePortableFonts(windowWidth);
     for (int i = 0; i < MAX_FONT_TYPES; ++i)
         m_Fonts[i] = reinterpret_cast<HFONT>(&portableFonts[i]);
@@ -226,7 +235,12 @@ void CFont::CreatePortableFonts(DWORD windowWidth)
     const auto& cfg = gUserSettings.GetFont();
     // DESVIACION (Fase 4): FontQuality con suavizado (cualquiera menos
     // NONANTIALIASED, que es el default del DLL) rasteriza en grises.
+#ifdef __EMSCRIPTEN__
+    // En el navegador, sin [Font], la letra va suavizada (en 1 bit se leía mal).
+    Platform::SDLFont::SetAntialias(!cfg.present || cfg.quality != NONANTIALIASED_QUALITY);
+#else
     Platform::SDLFont::SetAntialias(cfg.present && cfg.quality != NONANTIALIASED_QUALITY);
+#endif
     TextEngine::SetColorEmoji(gUserSettings.GetColorEmoji());
     for (int i = 0; i < MAX_FONT_TYPES; ++i) {
         const int height = i == FONT_BIG ? (cfg.present ? m_Height * 2 : (m_Height - 1) * 2) : m_Height;

@@ -172,7 +172,9 @@ void Size(DWORD& width, DWORD& height) {
         ratio = (double)TouchMaxHeight / mu_page_height();
         if (ratio < 1.0) ratio = 1.0;
     }
-    const int w = (int)(mu_page_width() * ratio), h = (int)(mu_page_height() * ratio);
+    // Redondeado: truncar dejaba el canvas 1 px más chico que la página con
+    // escalas fraccionarias (1.25, 1.5) y el navegador lo re-muestreaba.
+    const int w = (int)(mu_page_width() * ratio + 0.5), h = (int)(mu_page_height() * ratio + 0.5);
     width = w > (int)MinWidth ? (DWORD)w : MinWidth;
     height = h > (int)MinHeight ? (DWORD)h : MinHeight;
     // Con una resolución elegida en Opciones se dibuja con ese alto (si es más
