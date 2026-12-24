@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=overlays-content">
@@ -162,15 +162,15 @@
 <body class="menu">
 <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
 <div id="status"></div>
-<button id="fullscreen" title="Pantalla completa: el juego recibe todas las teclas (Ctrl+número, Ctrl+W...)">Pantalla completa</button>
+<button id="fullscreen" title="Tela cheia: o jogo recebe todas as teclas (Ctrl+número, Ctrl+W...)">Tela cheia</button>
 <div id="menu">
   <div class="panel">
     <h1>MU Online</h1>
-    <p class="sub">Elegí las opciones mientras se prepara el juego</p>
+    <p class="sub">Escolha as opções enquanto o jogo é preparado</p>
     <div id="options"></div>
     <div class="progress"><div id="bar"></div></div>
-    <div class="note" id="note">Cargando…</div>
-    <button id="play" disabled>Jugar</button>
+    <div class="note" id="note">Carregando…</div>
+    <button id="play" disabled>Jogar</button>
   </div>
 </div>
 <svg id="touchdefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -178,9 +178,9 @@
 </defs></svg>
 <div id="touch"></div>
 <div id="joy"><i></i></div>
-<button id="loot" title="Levantar el item más cercano; sostener: nombres de los items"></button>
+<button id="loot" title="Pegar o item mais próximo; segurar: nomes dos itens"></button>
 <div id="ring">
-  <button id="cast" style="left:56%;top:56%" title="Lanzar el skill elegido al monstruo más cercano"></button>
+  <button id="cast" style="left:56%;top:56%" title="Lançar a skill escolhida no monstro mais próximo"></button>
   <button data-slot="0" style="left:26.5%;top:85%"></button>
   <button data-slot="1" style="left:14.5%;top:56%"></button>
   <button data-slot="2" style="left:26.5%;top:26.5%"></button>
@@ -199,20 +199,20 @@
   <div id="hudexp"><i></i></div>
 </div>
 <div id="tbar">
-  <button class="game" data-icon="Inventory" data-key="KeyV" title="Inventario">Bolso</button>
-  <button class="game" data-icon="Character" data-key="KeyC" title="Personaje">Pj</button>
-  <button class="game" data-icon="Skill" id="skillsbtn" title="Elegir skill">Skills</button>
-  <button class="game" data-icon="Party" id="socialbtn" title="Party, guild y trade">Social</button>
-  <button class="game" data-icon="Moves" data-key="KeyM" title="Menú de mapas">Mapas</button>
-  <button class="game" data-icon="Events" data-key="KeyH" title="Horarios de eventos">Eventos</button>
-  <button id="keyboard" data-icon="Chat" title="Abre el teclado del celular">Chat</button>
-  <button data-key="Escape" data-icon="Settings" title="Menú del juego">Menú</button>
+  <button class="game" data-icon="Inventory" data-key="KeyV" title="Inventário">Bolsa</button>
+  <button class="game" data-icon="Character" data-key="KeyC" title="Personagem">Pj</button>
+  <button class="game" data-icon="Skill" id="skillsbtn" title="Escolher skill">Skills</button>
+  <button class="game" data-icon="Party" id="socialbtn" title="Party, guild e trade">Social</button>
+  <button class="game" data-icon="Moves" data-key="KeyM" title="Menu de mapas">Mapas</button>
+  <button class="game" data-icon="Events" data-key="KeyH" title="Horários dos eventos">Eventos</button>
+  <button id="keyboard" data-icon="Chat" title="Abre o teclado do celular">Chat</button>
+  <button data-key="Escape" data-icon="Settings" title="Menu do jogo">Menu</button>
 </div>
-<button id="padtoggle" data-icon="Menu" title="Mostrar u ocultar los botones">⋯</button>
+<button id="padtoggle" data-icon="Menu" title="Mostrar ou ocultar os botões">⋯</button>
 <div id="social">
-  <button data-command="/party" data-icon="Party" data-label="1">Invitar a party</button>
-  <button data-command="/trade" data-icon="Change" data-label="1">Tradear</button>
-  <button data-command="/guild" data-icon="Guild" data-label="1">Invitar a guild</button>
+  <button data-command="/party" data-icon="Party" data-label="1">Convidar para party</button>
+  <button data-command="/trade" data-icon="Change" data-label="1">Negociar</button>
+  <button data-command="/guild" data-icon="Guild" data-label="1">Convidar para guild</button>
   <button data-tap="KeyP">Ver party</button>
   <button data-tap="KeyG">Ver guild</button>
 </div>
@@ -220,10 +220,10 @@
 <div id="skillpick"><span id="skillhint"></span><div class="grid"></div></div>
 <div id="textbar">
   <input id="textin" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
-  <button id="textmask" title="Ocultar lo que se escribe (contraseñas)">***</button>
-  <button id="texttab" title="Pasar al campo siguiente">Tab</button>
+  <button id="textmask" title="Ocultar o que é digitado (senhas)">***</button>
+  <button id="texttab" title="Ir para o próximo campo">Tab</button>
   <button id="textenter" title="Enter">Enter</button>
-  <button id="textclose" title="Cerrar el teclado">X</button>
+  <button id="textclose" title="Fechar o teclado">X</button>
 </div>
 <div id="rotate">Girá el celular: el juego se ve acostado.</div>
 <script>
@@ -337,39 +337,39 @@ const GATEWAY = (LOCAL_PAGE && new URLSearchParams(location.search).get('gw'))
 // (WebPage::Size); "Automática" usa la de la página (índice 8 = 1440, más alto
 // que cualquier página común).
 const OPTIONS = [
-  { title: 'Pantalla' },
-  { label: 'Resolución', section: 'Window', key: 'Resolution', def: 8, touchLow: 1, choices: [
-    [8, 'Automática (la de la página)'], [0, '480 de alto'], [1, '600 de alto'], [4, '720 de alto'],
-    [2, '768 de alto'], [6, '900 de alto'], [7, '1080 de alto']] },
-  { label: 'Pantalla completa al entrar', local: 'mu-fullscreen', def: 0, check: true },
-  { label: 'Límite de FPS', section: 'Window', key: 'FpsLimit', def: 60, touchLow: 30, choices: [
-    [30, '30'], [60, '60'], [120, '120'], [144, '144'], [0, 'Sin límite']] },
+  { title: 'Tela' },
+  { label: 'Resolução', section: 'Window', key: 'Resolution', def: 8, touchLow: 1, choices: [
+    [8, 'Automática (a da página)'], [0, '480 de altura'], [1, '600 de altura'], [4, '720 de altura'],
+    [2, '768 de altura'], [6, '900 de altura'], [7, '1080 de altura']] },
+  { label: 'Tela cheia ao entrar', local: 'mu-fullscreen', def: 0, check: true },
+  { label: 'Limite de FPS', section: 'Window', key: 'FpsLimit', def: 60, touchLow: 30, choices: [
+    [30, '30'], [60, '60'], [120, '120'], [144, '144'], [0, 'Sem limite']] },
   { title: 'Gráficos' },
-  { label: 'Calidad de texturas', section: 'Window', key: 'TextureQuality', def: 0, choices: [
+  { label: 'Qualidade das texturas', section: 'Window', key: 'TextureQuality', def: 0, choices: [
     [0, 'Original'], [1, 'Mipmaps'], [2, 'Mipmaps + bicúbico']] },
   { label: 'Texturas HD', section: 'Window', key: 'HDTextures', def: 0, check: true },
   { label: 'Antialiasing', section: 'Window', key: 'Antialiasing', def: 0, choices: [
-    [0, 'No'], [1, 'FXAA'], [2, 'MSAA 4x'], [3, 'MSAA 4x + FXAA']] },
+    [0, 'Não'], [1, 'FXAA'], [2, 'MSAA 4x'], [3, 'MSAA 4x + FXAA']] },
   { label: 'Sombras', section: 'Window', key: 'Shadows', def: 0, choices: [
-    [0, 'No'], [1, '1'], [2, '2']] },
-  { label: 'Luces dinámicas', section: 'Window', key: 'DynamicLights', def: 1, touchLow: 0, choices: [
-    [0, 'No'], [1, 'Normales'], [2, 'Altas']] },
-  { label: 'Brillo (bloom)', section: 'Window', key: 'Bloom', def: 1, touch: 0, choices: [
-    [0, 'No'], [1, 'Normal'], [2, 'Alto']] },
-  { label: 'Distancia de dibujado', section: 'Window', key: 'DrawDistance', def: 0, choices: [
+    [0, 'Não'], [1, '1'], [2, '2']] },
+  { label: 'Luzes dinâmicas', section: 'Window', key: 'DynamicLights', def: 1, touchLow: 0, choices: [
+    [0, 'Não'], [1, 'Normais'], [2, 'Altas']] },
+  { label: 'Brilho (bloom)', section: 'Window', key: 'Bloom', def: 1, touch: 0, choices: [
+    [0, 'Não'], [1, 'Normal'], [2, 'Alto']] },
+  { label: 'Distância de desenho', section: 'Window', key: 'DrawDistance', def: 0, choices: [
     [0, 'Normal'], [1, 'x1.5'], [2, 'x2'], [3, 'x3']] },
-  { label: 'Agua mejorada', section: 'Window', key: 'WorldWater', def: 1, touchLow: 0, check: true },
-  { label: 'Efecto bajo el agua (Atlans)', section: 'Window', key: 'Underwater', def: 2, touch: 1, touchLow: 0, choices: [
-    [0, 'No'], [1, 'Sin ondulación'], [2, 'Completo']] },
-  { label: 'Niebla de profundidad', section: 'Window', key: 'DepthFog', def: 0, check: true },
+  { label: 'Água melhorada', section: 'Window', key: 'WorldWater', def: 1, touchLow: 0, check: true },
+  { label: 'Efeito debaixo d\'água (Atlans)', section: 'Window', key: 'Underwater', def: 2, touch: 1, touchLow: 0, choices: [
+    [0, 'Não'], [1, 'Sem ondulação'], [2, 'Completo']] },
+  { label: 'Névoa de profundidade', section: 'Window', key: 'DepthFog', def: 0, check: true },
   { title: 'Controles' },
   { label: 'Controles', section: 'Input', key: 'ControlMode', def: 0, choices: [
-    [0, 'Automático'], [1, 'Clásico (mouse y teclado)'], [2, 'Joystick + mouse y teclado'],
-    [3, 'Táctil + joystick']] },
-  { title: 'Cuenta' },
-  { label: 'Usuario', section: 'User', key: 'Username', text: true, max: 10 },
-  { title: 'Sonido' },
-  { label: 'Sonido', section: 'Sound', key: 'EnableSound', def: 1, check: true },
+    [0, 'Automático'], [1, 'Clássico (mouse e teclado)'], [2, 'Joystick + mouse e teclado'],
+    [3, 'Toque + joystick']] },
+  { title: 'Conta' },
+  { label: 'Usuário', section: 'User', key: 'Username', text: true, max: 10 },
+  { title: 'Som' },
+  { label: 'Som', section: 'Sound', key: 'EnableSound', def: 1, check: true },
   { label: 'Música', section: 'Sound', key: 'EnableMusic', def: 1, check: true },
 ];
 
@@ -671,12 +671,12 @@ var Module = {
           const worker = (list) => async () => {
             while (list.length) { await M.muFetch(list.shift()); ++bootDone; showProgress(); }
           };
-          setNote('Cargando datos…');
+          setNote('Carregando dados…');
           await Promise.all(Array.from({ length: 8 }, worker(eager)));
           removeRunDependency('mu-files');
           // Lo del login sigue de fondo, aunque el jugador ya haya entrado.
           await Promise.all(Array.from({ length: 4 }, worker(boot)));
-          if (!M.muStarted) setNote('Listo');
+          if (!M.muStarted) setNote('Pronto');
           // Después, todo lo demás a la caché, de a dos: primero lo que se ve
           // (mapas, monstruos, efectos), la música al final.  Las HD sólo si
           // están activadas.
@@ -687,7 +687,7 @@ var Module = {
             .sort((a, b) => rank(a) - rank(b)).filter((p) => rank(p) < 4);
           runQueue(rest, 2, warm);
         })
-        .catch((e) => setNote('No se pudo cargar la lista de archivos (' + e.message + '). Recargá la página.'));
+        .catch((e) => setNote('Não foi possível carregar a lista de arquivos (' + e.message + '). Recarregue a página.'));
     });
 
     // El cliente escribe Config.ini en la raíz (al cambiar una opción): cada
@@ -712,15 +712,15 @@ var Module = {
     const noGpu = 'Este navegador o dispositivo no tiene WebGPU, que el juego necesita para dibujar. '
                 + 'Hace falta Chrome o Edge actualizados; en celular, Android 12 o más nuevo.';
     if (!navigator.gpu) { setNote(blockedNote = noGpu); return; }
-    if (!crossOriginIsolated) { setNote('La página no quedó aislada (faltan cabeceras del sitio): el juego no puede arrancar.'); return; }
+    if (!crossOriginIsolated) { setNote('A página não ficou isolada (faltam cabeçalhos do site): o jogo não pode iniciar.'); return; }
     // El navegador puede tener WebGPU y no darle placa a este dispositivo
     // (GPU vieja o bloqueada): sin esto el juego arrancaba y fallaba con un
     // cartel de OpenGL que no tenía nada que ver.
     navigator.gpu.requestAdapter().catch(() => null).then((adapter) => {
       if (!adapter) { setNote(blockedNote = noGpu); return; }
       play.disabled = false;
-      if (bootDone < bootTotal) setNote('Bajando datos de fondo; ya podés jugar');
-      else setNote(isLowEndTouch() ? 'Listo (gráficos al mínimo para este teléfono; se cambian arriba)' : 'Listo');
+      if (bootDone < bootTotal) setNote('Baixando dados em segundo plano; já dá para jogar');
+      else setNote(isLowEndTouch() ? 'Pronto (gráficos no mínimo para este telefone; dá para mudar acima)' : 'Pronto');
     });
   },
 };
@@ -1116,7 +1116,8 @@ document.getElementById('play').addEventListener('click', () => {
       .then((data) => { if (data && data.account && data.ticket) M.muLogin = { user: data.account, pass: data.ticket }; })
       .catch(() => {});
   };
-  const configText = readMenu(M.muConfigText || '');
+  let configText = readMenu(M.muConfigText || '');
+  if (!iniGet(configText, 'Language', 'LangSelection')) configText = iniSet(configText, 'Language', 'LangSelection', 'Por');
   FS.writeFile(CONFIG, configText);
   FS.writeFile(SAVED_CONFIG, configText);
   FS.syncfs(false, () => {});
@@ -1176,7 +1177,7 @@ if (window.crossOriginIsolated) {
   const jspi = ('Suspending' in WebAssembly) && !new URLSearchParams(location.search).has('asyncify');
   script.src = (jspi ? 'main.js' : 'main-asyncify.js') + BUILD_QUERY;
   script.async = true;
-  script.onerror = () => setNote('No se pudo bajar el juego. Recargá la página.');
+  script.onerror = () => setNote('Não foi possível baixar o jogo. Recarregue a página.');
   document.body.appendChild(script);
 }
 </script>
