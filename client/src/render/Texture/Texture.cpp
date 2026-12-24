@@ -538,6 +538,24 @@ void FadeDecalBorder(int id, unsigned char* pixels, int width, int height, int p
         }
     }
 }
+// DESVIACION: la imagen se sube en potencias de 2 y el relleno es negro (o
+// transparente). Al filtrar, el borde se mezclaba con ese negro: una línea oscura
+// al costado de los paneles, los íconos y los modelos con texturas de medida
+// suelta. Se repite el borde los pocos texels que alcanza un filtro; el resto del
+// relleno queda vacío, por si algo dibuja la textura entera.
+void RepeatBorder(unsigned char* pixels, int width, int height, int paddedWidth, int paddedHeight, int channels, int reach)
+{
+    if (!pixels || width < 1 || height < 1) return;
+    const size_t stride = size_t(paddedWidth) * channels;
+    const int right = std::min(paddedWidth, width + reach), bottom = std::min(paddedHeight, height + reach);
+    for (int y = 0; y < height; ++y) {
+        unsigned char* row = pixels + size_t(y) * stride;
+        for (int x = width; x < right; ++x) memcpy(row + size_t(x) * channels, row + size_t(width - 1) * channels, channels);
+    }
+    for (int y = height; y < bottom; ++y)
+        memcpy(pixels + size_t(y) * stride, pixels + size_t(height - 1) * stride, size_t(right) * channels);
+}
+constexpr int BorderReach = 4;   // texels de la clásica: dos niveles de mipmap
 // Decodifica la imagen HD y arma el lienzo; corre en un hilo aparte.
 struct HDJob {
     int id = 0; unsigned handle = 0; unsigned generation = 0;
@@ -595,6 +613,7 @@ bool BuildHD(HDJob& job)
     for (int y = 0; y < hd.height; ++y)
         memcpy(job.canvas.data() + size_t(y) * size_t(pw) * c, hd.pixels + size_t(y) * hd.width * c, size_t(hd.width) * c);
     FadeDecalBorder(job.id, job.canvas.data(), hd.width, hd.height, int(pw), c);
+    RepeatBorder(job.canvas.data(), hd.width, hd.height, int(pw), int(ph), c, BorderReach * k);
     job.k = k; job.canvasWidth = int(pw); job.canvasHeight = int(ph);
     return true;
 }
@@ -819,10 +838,11 @@ int __cdecl OpenJPG(const char* path, int id, int filter, int wrap, int flags, c
     // Track VRAM usage (m_dwUsedTextureMemory)
     *(int*)&m_dwUsedTextureMemory += 3 * pow2_w * pow2_h;
 
-    // JPEG row N remains row N. Padding stays zero.
+    // JPEG row N remains row N. Beyond the repeated border, padding stays zero.
     for (int y = 0; y < img_h; ++y)
         memcpy(pixels + y * pow2_w * 3, image.pixels + y * img_w * 3, img_w * 3);
     FadeDecalBorder(id, pixels, img_w, img_h, pow2_w, 3);
+    RepeatBorder(pixels, img_w, img_h, pow2_w, pow2_h, 3, BorderReach);
 
     // --- Ref count increment ---
     slot->Ref++;
@@ -830,6 +850,7 @@ int __cdecl OpenJPG(const char* path, int id, int filter, int wrap, int flags, c
     // --- GL upload ---
     slot->TextureNumber = Gfx::CreateTexture();
     Gfx::BindTexture(slot->TextureNumber);
+    Gfx::TexSmooth2D(true);
     UploadHD(id, slot->TextureNumber, full_path, img_w, img_h, pow2_w, pow2_h, 3);
     Gfx::TexImage2D(3, pow2_w, pow2_h, Gfx::Format::RGB, pixels);
     Gfx::TexParameter(Gfx::TexParam::MagFilter, Gfx::TexValueFromLegacy(filter));
@@ -959,6 +980,7 @@ int __cdecl OpenTGA(const char* szFileName, int uiTextureIndex,
         // The codec preserves the legacy vertical flip and BGRA conversion.
         for (int row = 0; row < height; ++row)
             memcpy(pixBuf + row * pw * 4, image.pixels + row * width * 4, width * 4);
+        RepeatBorder(pixBuf, width, height, pw, ph, 4, BorderReach);
 
         // ── Increment ref count ───────────────────────────────────────────────
         texRef[byteStride]++;
@@ -967,6 +989,7 @@ int __cdecl OpenTGA(const char* szFileName, int uiTextureIndex,
         UINT glHandle = Gfx::CreateTexture();
         texGL[uiTextureIndex * TEXTURE_STRIDE_DWORDS] = glHandle;
         Gfx::BindTexture(glHandle);
+        Gfx::TexSmooth2D(true);
         UploadHD(uiTextureIndex, glHandle, local_200, width, height, pw, ph, 4);
         Gfx::TexImage2D(4, pw, ph, Gfx::Format::RGBA, pixBuf);
         // GL_MODULATE = 0x2100 = 8448.0f. No usar 8192 (0x2000 = GL_NICEST): no es

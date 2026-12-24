@@ -771,6 +771,7 @@ extern "C" void __cdecl CreateGuildMark(int nMarkIndex, bool blend)
     }
 
     Gfx::BindTexture(Bitmaps[34].TextureNumber);
+    Gfx::TexSmooth2D(false);   // 8x8 pintado a mano: cada texel es un cuadrado
     Gfx::TexImage2D(Bitmaps[34].Components, Width, Height, Gfx::Format::RGBA, Bitmaps[34].Buffer);
 }
 

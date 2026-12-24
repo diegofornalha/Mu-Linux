@@ -18,15 +18,16 @@
 namespace Gfx {
 namespace {
 bool mipmaps=false,bicubic=false;
-// Wrap pedido por textura (S, T); sin entrada, el default de GL (repetir).
-struct Wrap { bool s=true,t=true; };
-std::unordered_map<Texture,Wrap> wraps;
-void UpdateWrap() {
+// Lo que el shader necesita saber de cada textura: wrap pedido (S, T; sin
+// entrada, el default de GL, repetir) y si es una imagen de archivo.
+struct Traits { bool s=true,t=true,smooth=false; };
+std::unordered_map<Texture,Traits> traits;
+void UpdateTraits() {
     auto& s=RenderState::Mutable();
-    const auto it=wraps.find(s.texture);
-    const Wrap w=it==wraps.end() ? Wrap{} : it->second;
-    if (s.textureRepeat[0]==w.s && s.textureRepeat[1]==w.t) return;
-    s.textureRepeat[0]=w.s;s.textureRepeat[1]=w.t;
+    const auto it=traits.find(s.texture);
+    const Traits w=it==traits.end() ? Traits{} : it->second;
+    if (s.textureRepeat[0]==w.s && s.textureRepeat[1]==w.t && s.textureSmooth==w.smooth) return;
+    s.textureRepeat[0]=w.s;s.textureRepeat[1]=w.t;s.textureSmooth=w.smooth;
     if (mipmaps || bicubic) RenderState::TouchMaterial();
 }
 bool MaterialCap(Cap cap) { return cap == Cap::Texture2D || cap == Cap::AlphaTest || cap == Cap::Fog; }
@@ -42,7 +43,8 @@ void SetCap(Cap cap, bool on) {
     BufferedDraw::Flush();
     current = on;CountCap(cap);
     GfxDevice::ApplyCap(cap, on);
-    // El bicúbico sólo filtra lo 3D (con depth test): ese cap también es material.
+    // El filtrado de lo 3D (con depth test) y el de lo 2D son distintos: ese cap
+    // también es material.
     if (MaterialCap(cap) || ((mipmaps || bicubic) && cap == Cap::DepthTest)) RenderState::TouchMaterial();
 }
 void MaterialChange() { BufferedDraw::Flush();RenderState::TouchMaterial(); }
@@ -103,7 +105,12 @@ void PushAttrib(unsigned attribMask) { BufferedDraw::Flush();RenderState::PushAt
 void PopAttrib() {
     BufferedDraw::Flush();
     RenderState::Fixed before;
-    if (RenderState::PopAttrib(before)) ApplyDevice(before);
+    if (RenderState::PopAttrib(before)) {
+        ApplyDevice(before);
+        // Vuelve a estar ligada la textura de antes: volver a ligarla no hace
+        // nada, así que sus datos se actualizan acá.
+        UpdateTraits();
+    }
 }
 
 void Color3f(float r, float g, float b) { BufferedDraw::Color4f(r, g, b, 1.0f); }
@@ -161,9 +168,9 @@ const char* GetDeviceInfo(DeviceInfo info) { return GfxDevice::GetDeviceInfo(inf
 
 Texture CreateTexture() { return GfxDevice::CreateTexture(); }
 void DeleteTexture(Texture texture) {
-    wraps.erase(texture);
+    traits.erase(texture);
     BufferedDraw::Flush();TerrainDraw::InvalidateTexture(texture);RenderProfile::ForgetTexture(texture);
-    auto& s = RenderState::Mutable();if (s.texture == texture) s.texture = 0;
+    auto& s = RenderState::Mutable();if (s.texture == texture) { s.texture = 0;UpdateTraits(); }
     GfxDevice::DeleteTexture(texture);
 }
 void BindTexture(Texture texture) {
@@ -171,7 +178,7 @@ void BindTexture(Texture texture) {
     if (s.texture == texture) return;
     BufferedDraw::Flush();RenderProfile::Change(RenderProfile::State::Texture);
     s.texture = texture;GfxDevice::ApplyTexture(texture);
-    UpdateWrap();
+    UpdateTraits();
 }
 void TexImage2D(int components, int width, int height, Format format, const void* pixels) {
     BufferedDraw::Flush();TerrainDraw::InvalidateBoundTexture();
@@ -185,10 +192,15 @@ void TexParameter(TexParam parameter, TexValue value) {
     BufferedDraw::Flush();TerrainDraw::InvalidateBoundTexture();
     GfxDevice::TexParameter(parameter, value);
     if (parameter == TexParam::WrapS || parameter == TexParam::WrapT) {
-        auto& w=wraps[RenderState::Get().texture];
+        auto& w=traits[RenderState::Get().texture];
         (parameter == TexParam::WrapS ? w.s : w.t) = value == TexValue::Repeat;
-        UpdateWrap();
+        UpdateTraits();
     }
+}
+void TexSmooth2D(bool smooth) {
+    auto& t=traits[RenderState::Get().texture];
+    if (t.smooth==smooth) return;
+    BufferedDraw::Flush();t.smooth=smooth;UpdateTraits();
 }
 void SetTextureQuality(bool useMipmaps, bool useBicubic) {
     if (mipmaps==useMipmaps && bicubic==useBicubic) return;

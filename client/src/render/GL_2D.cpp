@@ -181,12 +181,15 @@ GL_DrawTexture(int param_1,float param_2,float param_3,float param_4,float param
   // Leer como float via puntero float*: el decompile usa *(undefined4*) =
   // *(unsigned int*), que al pasar a glTexCoord2f/glVertex2f haría conversión
   // int→float (0x3f800000 → 1065353216.0f en vez de 1.0f).
+  // DESVIACION: el rectángulo pedido son los límites de la imagen: al suavizar
+  // no se mezcla con el relleno ni con el dibujo de al lado de una plancha.
+  const auto bounds = BufferedDraw::Bounds(param_6, param_7, param_6 + param_8, param_7 + param_9);
   BufferedDraw::Begin(BufferedDraw::Primitive::TriangleFan);   // GL_TRIANGLE_FAN
   iVar1 = 0;
   do {
     float *uv  = (float *)((char *)local_40 + iVar1);
     float *pos = (float *)((char *)local_40 + iVar1 + 0x20);
-    BufferedDraw::TexCoord2f(uv[0], uv[1]);
+    BufferedDraw::TexCoord2f(uv[0], uv[1], bounds);
     BufferedDraw::Vertex2f(pos[0], pos[1]);
     iVar1 = iVar1 + 8;
   } while (iVar1 < 0x20);

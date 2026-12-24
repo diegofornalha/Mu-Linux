@@ -41,7 +41,7 @@ struct Uniforms {
     flags: vec4i,     // textured, texEnv, alphaFunction, fog
     params: vec4f,    // alphaReference, fogStart, fogEnd, fogDensity
     fogColor: vec4f,
-    extra: vec4i,     // bicúbico, recibe sombra, recibe luz (iluminación mejorada)
+    extra: vec4i,     // bicúbico (bits), recibe sombra, recibe luz (iluminación mejorada), sesgo del mipmap en 1/16
 };
 // Datos por dibujo en tablas: cada dibujo lleva su índice en instance_index
 // (firstInstance) a drawTable, que da su fila de uniforms y de skin. El grupo 0
@@ -67,7 +67,18 @@ struct VertexOut {
     @location(3) world: vec3f,
     @location(4) @interpolate(flat) slot: u32,   // fila de uniformTable
     @location(5) normal: vec3f,                  // en el mundo; 0 = sacarla de la superficie
+    @location(6) @interpolate(flat) bounds: vec2u,   // límites de la imagen en la textura; 0 = no tiene
 };
+// Límites de la imagen (BufferedDraw::Bounds): los bits de r y q. Una UV común
+// trae r = 0 y q = 1.
+fn boundsOf(uv: vec4f) -> vec2u {
+    if (uv.z < 2.0) { return vec2u(0u); }
+    return vec2u(bitcast<u32>(uv.z), bitcast<u32>(uv.w));
+}
+fn plainUV(uv: vec4f) -> vec4f {
+    if (uv.z < 2.0) { return uv; }
+    return vec4f(uv.xy, 0.0, 1.0);
+}
 // Posición en el mundo: la cámara de la escena deshace la vista del dibujo.
 fn worldOf(position: vec4f) -> vec3f {
     return (shadow.inverseView * (u.modelView * position)).xyz;
@@ -81,7 +92,8 @@ fn worldOf(position: vec4f) -> vec3f {
     clip.z = (clip.z + clip.w) * 0.5;
     out.position = clip;
     out.color = clamp(color, vec4f(0.0), vec4f(1.0));
-    out.uv = u.textureMatrix * uv;
+    out.uv = u.textureMatrix * plainUV(uv);
+    out.bounds = boundsOf(uv);
     out.fogDistance = abs((u.modelView * position).z);
     out.world = worldOf(position);
     out.normal = vec3f(0.0);
@@ -156,7 +168,7 @@ struct CasterOut {
     let ids = drawTable[id]; u = uniformTable[ids.x]; out.slot = ids.x;
     out.position = shadow.lightViewProj * vec4f(worldOf(vec4f(p, 1.0)), 1.0);
     out.color = clamp(color, vec4f(0.0), vec4f(1.0));
-    out.uv = u.textureMatrix * uv;
+    out.uv = u.textureMatrix * plainUV(uv);
     return out;
 }
 @vertex fn vs_skin_caster(@location(0) p0: vec3f, @location(1) bone: f32, @location(2) normal: vec4f, @location(3) uv2: vec2f, @builtin(instance_index) id: u32) -> CasterOut {
@@ -197,33 +209,39 @@ fn shadowFactor(world: vec3f) -> f32 {
 }
 // Catmull-Rom con los 16 texels del nivel 0 (textureLoad: el 0.97k usa casi
 // siempre filtro nearest, así que el sampler no sirve para interpolar).
-fn wrapTexel(c: i32, size: i32, repeat: bool) -> i32 {
-    if (repeat) { return ((c % size) + size) % size; }
-    return clamp(c, 0, size - 1);
+// lo y hi: primer y último texel de la imagen (los de la textura, si no hay
+// límites, que es cuando puede repetirse).
+fn texelAt(c: i32, lo: i32, hi: i32, repeat: bool) -> i32 {
+    if (repeat) { let size = hi + 1; return ((c % size) + size) % size; }
+    return clamp(c, lo, hi);
 }
 fn cubicWeights(f: f32) -> vec4f {
     return vec4f(f * (-0.5 + f * (1.0 - 0.5 * f)), 1.0 + f * f * (-2.5 + 1.5 * f),
                  f * (0.5 + f * (2.0 - 1.5 * f)), f * f * (-0.5 + 0.5 * f));
 }
-fn catmullRom(uv: vec2f, size: vec2f) -> vec4f {
-    let isize = vec2i(size);
-    let p = uv * size - 0.5;
+fn catmullRom(st: vec2f, lo: vec2i, hi: vec2i, bounded: bool) -> vec4f {
+    let p = st - 0.5;
     let i = floor(p);
     let f = p - i;
     let wx = cubicWeights(f.x);
     let wy = cubicWeights(f.y);
-    let repeatS = (u.extra.x & 2) != 0;
-    let repeatT = (u.extra.x & 4) != 0;
+    let repeatS = !bounded && (u.extra.x & 2) != 0;
+    let repeatT = !bounded && (u.extra.x & 4) != 0;
     var r = vec4f(0.0);
+    var visible = vec3f(0.0);
     for (var y = 0; y < 4; y++) {
-        let ty = wrapTexel(i32(i.y) + y - 1, isize.y, repeatT);
-        var row = vec4f(0.0);
+        let ty = texelAt(i32(i.y) + y - 1, lo.y, hi.y, repeatT);
         for (var x = 0; x < 4; x++) {
-            let tx = wrapTexel(i32(i.x) + x - 1, isize.x, repeatS);
-            row += textureLoad(tex, vec2i(tx, ty), 0) * wx[x];
+            let tx = texelAt(i32(i.x) + x - 1, lo.x, hi.x, repeatS);
+            let texel = textureLoad(tex, vec2i(tx, ty), 0);
+            let w = wx[x] * wy[y];
+            r += texel * w;
+            visible += texel.rgb * (texel.a * w);
         }
-        r += row * wy[y];
     }
+    // Donde se mezcla por alfa, el color de un texel transparente (casi siempre
+    // negro) no cuenta: dejaba un borde oscuro alrededor de lo recortado.
+    if ((u.extra.x & 8) != 0 && r.a > 0.004) { r = vec4f(visible / r.a, r.a); }
     return clamp(r, vec4f(0.0), vec4f(1.0));
 }
 // Cáusticas: el reflejo de la luz que pasa por las olas, sobre el fondo. El
@@ -278,14 +296,26 @@ fn sceneLight(c: vec3f, albedo: vec3f, world: vec3f, normal: vec3f) -> vec3f {
     // Normal de la superficie desde las derivadas (control uniforme: va antes de todo).
     let faceNormal = cross(dpdx(in.world), dpdy(in.world));
     // textureProj: divide por q. Se muestrea siempre (control uniforme).
-    let uv = in.uv.xy / in.uv.w;
-    var t = textureSample(tex, smp, uv);
-    // DESVIACION: bicúbico (opción de calidad), sólo al ampliar la textura.
+    var uv = in.uv.xy / in.uv.w;
     let size = vec2f(textureDimensions(tex, 0));
     // Texels por píxel en el eje mayor (como el LOD del hardware, no fwidth).
     let st = uv * size;
     let footprint = max(length(dpdx(st)), length(dpdy(st)));
-    if (u.extra.x != 0 && footprint < 1.0) { t = catmullRom(uv, size); }
+    // Con límites, ni el filtro ni un píxel del canto (con MSAA su centro puede
+    // caer afuera del dibujo) llegan a los texels vecinos.
+    var lo = vec2f(0.0);
+    var hi = size - 1.0;
+    let bounded = in.bounds.x != 0u;
+    if (bounded) {
+        let first = vec2f((in.bounds >> vec2u(13u)) & vec2u(0x1fffu)) / 4096.0;
+        let last = vec2f(in.bounds & vec2u(0x1fffu)) / 4096.0;
+        lo = floor(first * size + 0.02);
+        hi = max(ceil(last * size - 0.02) - 1.0, lo);
+        uv = clamp(uv, (lo + 0.5) / size, (hi + 0.5) / size);
+    }
+    var t = textureSampleBias(tex, smp, uv, f32(u.extra.w) / 16.0);
+    // DESVIACION: bicúbico (opción de calidad), sólo al ampliar la textura.
+    if (u.extra.x != 0 && footprint < 1.0) { t = catmullRom(uv * size, vec2i(lo), vec2i(hi), bounded); }
     var c = in.color;
     if (u.flags.x != 0) {
         let env = u.flags.y;
@@ -926,7 +956,10 @@ uint32_t UniformOffset() {
     // aditivo). Los efectos semitransparentes no: son quads que ya brillan
     // solos, y con luz encima se les ve el borde del quad.
     const bool lit = g.shadowScene && state.caps[RenderState::CapIndex(Cap::DepthTest)] && state.depthWrite && !additive;
-    const int receives = (receiver ? 1 : 0) | (lit ? 2 : 0);
+    // Lo transparente no se ve: por la mezcla o, sin ella, por el alpha test.
+    const bool cutout = state.caps[RenderState::CapIndex(Cap::Blend)] ? state.blendSource == Gfx::Factor::SrcAlpha
+                                                                      : state.caps[RenderState::CapIndex(Cap::AlphaTest)];
+    const int receives = (receiver ? 1 : 0) | (lit ? 2 : 0) | (cutout ? 4 : 0);
     if (!g.uniforms.empty() && matrices == g.matrixRevision && material == g.materialRevision &&
         receives == g.lastReceiver) return g.lastUniform;
     Uniforms u{};
@@ -940,11 +973,17 @@ uint32_t UniformOffset() {
     u.flags[3] = !s.caps[RenderState::CapIndex(Cap::Fog)] ? 0 : s.fogMode == Gfx::FogMode::Linear ? 1 : s.fogMode == Gfx::FogMode::Exp ? 2 : 3;
     u.params[0] = s.alphaReference; u.params[1] = s.fogStart; u.params[2] = s.fogEnd; u.params[3] = s.fogDensity;
     std::memcpy(u.fogColor, s.fogColor, sizeof(u.fogColor));
-    // Bicúbico sólo en lo 3D (depth test); bits 1 y 2: repetir en S y en T.
-    const bool bicubic = Gfx::TextureBicubic() && s.caps[RenderState::CapIndex(Cap::DepthTest)];
-    u.extra[0] = bicubic ? 1 | (s.textureRepeat[0] ? 2 : 0) | (s.textureRepeat[1] ? 4 : 0) : 0;
+    // Bicúbico en lo 3D (depth test) y, en 2D, en las imágenes de archivo. Bits
+    // 1 y 2: repetir en S y en T; bit 3: pesar el color por su alfa.
+    const bool world = s.caps[RenderState::CapIndex(Cap::DepthTest)];
+    const bool bicubic = u.flags[0] && (world ? Gfx::TextureBicubic()
+                                              : s.textureSmooth && (Gfx::TextureBicubic() || Gfx::TextureMipmaps()));
+    u.extra[0] = bicubic ? 1 | (s.textureRepeat[0] ? 2 : 0) | (s.textureRepeat[1] ? 4 : 0) | (cutout ? 8 : 0) : 0;
     u.extra[1] = receiver ? 1 : 0;
     u.extra[2] = lit ? 1 : 0;
+    // La interfaz se reduce poco (una ventana chica con texturas HD): medio nivel
+    // de mipmap menos la deja nítida.
+    u.extra[3] = world ? 0 : -8;
     const uint32_t offset = uint32_t(g.uniforms.size());
     g.uniforms.resize(g.uniforms.size() + UniformStride);
     std::memcpy(&g.uniforms[offset], &u, sizeof(u));

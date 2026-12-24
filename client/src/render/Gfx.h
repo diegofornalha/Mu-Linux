@@ -95,6 +95,10 @@ void TexParameter(TexParam parameter, TexValue value);
 // del binario (p. ej. OpenJPG(..., 0x2601, 0x2901)); esto los traduce.
 TexValue TexValueFromLegacy(int value);
 void TexBorderColor(const float rgba[4]);
+// DESVIACION: la textura ligada es una imagen de archivo y se suaviza también
+// en 2D (con la opción de calidad de texturas).  Lo que arma el cliente (las
+// letras, el QR, las máscaras, el emblema de la guild) se dibuja texel a texel.
+void TexSmooth2D(bool smooth);
 void TexEnvMode(TexEnv mode);
 void SetUnpackAlignment(int alignment);
 int UnpackAlignment();

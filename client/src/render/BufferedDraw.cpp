@@ -4,8 +4,12 @@
 // dibujo; antes de cada cambio de estado se envía el lote pendiente.
 #include "render/BufferedDraw.h"
 #include "rhi/Api.h"
+#include "render/RenderBackend.h"
 #include "render/RenderState.h"
+#include <algorithm>
+#include <cstdint>
 #include <cstring>
+#include <utility>
 
 namespace BufferedDraw {
 Stream stream;
@@ -46,6 +50,24 @@ Vertex CaptureAttributes(bool color,bool uv){
     if(color)std::memcpy(attributes.color,s.color,sizeof(attributes.color));
     if(uv)std::memcpy(attributes.uv,s.uv,sizeof(attributes.uv));
     return attributes;
+}
+TexBounds Bounds(float u0,float v0,float u1,float v1) {
+    if (!RenderBackend::IsWebGPU()) return {};
+    const auto axis=[](float a,float b,float& out) {
+        if (a>b) std::swap(a,b);
+        // Lo que repite la textura (UV fuera de 0..1) no tiene límites.
+        constexpr float Slack=1.0f/4096;
+        if (!(a>=-Slack && b<=1+Slack)) return false;
+        const auto fixed=[](float v) { return static_cast<std::uint32_t>(std::clamp(v,0.0f,1.0f)*4096+0.5f); };
+        // 13 bits por extremo, en 1/4096: exacto hasta texturas de 4096. El bit
+        // 30 deja un float común (entre 2 y 512), que nadie redondea ni lleva a 0.
+        const std::uint32_t bits=0x40000000u|fixed(a)<<13|fixed(b);
+        static_assert(sizeof(bits)==sizeof(out));
+        std::memcpy(&out,&bits,sizeof(out));
+        return true;
+    };
+    TexBounds bounds;
+    return axis(u0,u1,bounds.r) && axis(v0,v1,bounds.q) ? bounds : TexBounds{};
 }
 // Primitive no sigue la numeración de OpenGL; traducir a los modos 0..9.
 void Begin(Primitive primitive){
@@ -127,7 +149,9 @@ void End() {
         pending.insert(pending.end(),stream.vertices.begin(),stream.vertices.end());
         Flush();
     }
-    // El color y la UV actuales quedan en los últimos fijados dentro del bloque.
+    // El color y la UV actuales quedan en los últimos fijados dentro del bloque
+    // (los límites de la imagen, no: valen sólo para esos vértices).
+    stream.uv[2]=0;stream.uv[3]=1;
     SetCurrent(stream.color,stream.uv);
 }
 }

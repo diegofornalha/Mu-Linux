@@ -138,6 +138,7 @@ void __cdecl RenderGuildMark(float p1, float p2, float p3, float p4, int p5) {
 
     // Upload pixel buffer as GL texture
     Gfx::BindTexture(Bitmaps[0x22].TextureNumber);  // GL_TEXTURE_2D
+    Gfx::TexSmooth2D(false);   // 8x8 pintado a mano: cada texel es un cuadrado
     Gfx::TexImage2D((int)(BYTE)Bitmaps[0x22].Components, iVar2, iVar3, Gfx::Format::RGBA, (void*)Bitmaps[0x22].Buffer);  // GL_RGB, GL_UNSIGNED_BYTE
 
     // Draw the guild mark texture (texture slot 0x22)

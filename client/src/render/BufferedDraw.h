@@ -50,6 +50,17 @@ inline void TexCoord2f(float u,float v) {
     if (!stream.active) { NativeUV(u,v); return; }
     stream.uv[0]=u;stream.uv[1]=v;stream.uv[2]=0;stream.uv[3]=1;
 }
+// DESVIACION: límites (0..1) de la imagen dentro de su textura. Los archivos se
+// suben en potencias de 2 con relleno negro, y una plancha tiene un dibujo al
+// lado del otro: con cualquier filtro, el borde se mezclaba con lo de al lado.
+// Con los límites el shader no lee texels de afuera. Viajan en r y q de la UV,
+// que el 0.97k no usa. Sólo en WebGPU: en OpenGL la UV queda como siempre.
+struct TexBounds { float r=0,q=1; };
+TexBounds Bounds(float u0,float v0,float u1,float v1);
+inline void TexCoord2f(float u,float v,const TexBounds& bounds) {
+    if (!stream.active) { NativeUV(u,v); return; }
+    stream.uv[0]=u;stream.uv[1]=v;stream.uv[2]=bounds.r;stream.uv[3]=bounds.q;
+}
 inline void Vertex3f(float x,float y,float z) {
     if (!stream.active) { NativeVertex(x,y,z); return; }
     const auto* c=stream.color;const auto* t=stream.uv;
