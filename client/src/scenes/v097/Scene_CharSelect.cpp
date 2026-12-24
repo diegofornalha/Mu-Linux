@@ -477,6 +477,7 @@ int Scene_CharSelect(void)
                     uVar8 = 3;
                 pcVar5 += CHARACTER_STRIDE;
             } while (--iVar4 != 0);
+            if (g_CharCreationEnable >= 3) uVar8 = 3;   // 0xDE del server
 
             local_6c = DAT_005616a4;
             GL_DrawTexture(0x16, 214.0f, (float)DAT_005616a4, 213.0f, 256.0f, 0.0f, 0.0f, 0.83203125f, 1.0f, '\x01', '\x01');

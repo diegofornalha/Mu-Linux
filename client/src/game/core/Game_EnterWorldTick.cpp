@@ -518,6 +518,8 @@ void Game_EnterWorldTick(void)
             for (int i = 0; i < 5; i++, e += CHARACTER_STRIDE)
                 if (*e != '\0' && *(ushort*)&((CHARACTER*)(uintptr_t)(e))->Level > 0xdb) { maxPage = 3; break; }
         }
+        // El server manda en 0xDE si la cuenta puede crear MG (3 = sí).
+        if (g_CharCreationEnable >= 3) maxPage = 3;
         if (mouseX > 0x17f && mouseX < 0x194 &&
             MouseY >= (DWORD)(dialogY + 0xc4) && MouseY < (DWORD)(dialogY + 0xd7) &&
             IsClickPushed())
