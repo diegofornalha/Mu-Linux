@@ -179,7 +179,9 @@ void Size(DWORD& width, DWORD& height) {
     // chico que la página) y el ancho de la proporción de la página: el
     // navegador lo estira sin deformar.  Más bajo = más cuadros por segundo.
     DWORD chosenWidth = 0, chosenHeight = 0;
-    if (CUserSettings::GetResolutionSize(gUserSettings.GetResolution(), &chosenWidth, &chosenHeight)
+    // El índice 8 es "Automática": la resolución real de la página, sin tope.
+    if (gUserSettings.GetResolution() != 8
+        && CUserSettings::GetResolutionSize(gUserSettings.GetResolution(), &chosenWidth, &chosenHeight)
         && chosenHeight >= MinHeight && chosenHeight < height) {
         width = (DWORD)((unsigned long long)width * chosenHeight / height);
         height = chosenHeight;

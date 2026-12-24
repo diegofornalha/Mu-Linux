@@ -345,22 +345,25 @@ const OPTIONS = [
   { label: 'Limite de FPS', section: 'Window', key: 'FpsLimit', def: 60, touchLow: 30, choices: [
     [30, '30'], [60, '60'], [120, '120'], [144, '144'], [0, 'Sem limite']] },
   { title: 'Gráficos' },
-  { label: 'Qualidade das texturas', section: 'Window', key: 'TextureQuality', def: 2, touch: 0, sharp: true, choices: [
+  // Nível de qualidade: preenche as opções que têm "q" (Baixa, Média, Alta, Máxima).
+  { label: 'Qualidade', local: 'mu-quality', def: 2, touch: -1, preset: true, choices: [
+    [-1, 'Personalizada'], [0, 'Baixa'], [1, 'Média'], [2, 'Alta'], [3, 'Máxima']] },
+  { label: 'Qualidade das texturas', section: 'Window', key: 'TextureQuality', def: 2, touch: 0, q: [0, 1, 2, 2], choices: [
     [0, 'Original'], [1, 'Mipmaps'], [2, 'Mipmaps + bicúbico']] },
-  { label: 'Texturas HD', section: 'Window', key: 'HDTextures', def: 1, touch: 0, sharp: true, check: true },
-  { label: 'Antialiasing', section: 'Window', key: 'Antialiasing', def: 2, touch: 0, sharp: true, choices: [
+  { label: 'Texturas HD', section: 'Window', key: 'HDTextures', def: 1, touch: 0, q: [0, 0, 1, 1], check: true },
+  { label: 'Antialiasing', section: 'Window', key: 'Antialiasing', def: 2, touch: 0, q: [0, 1, 2, 3], choices: [
     [0, 'Não'], [1, 'FXAA'], [2, 'MSAA 4x'], [3, 'MSAA 4x + FXAA']] },
-  { label: 'Nitidez', section: 'Window', key: 'Sharpness', def: 2, touch: 0, sharp: true, choices: [
+  { label: 'Nitidez', section: 'Window', key: 'Sharpness', def: 2, touch: 0, q: [0, 1, 2, 3], choices: [
     [0, 'Não'], [1, 'Baixa'], [2, 'Média'], [3, 'Alta']] },
-  { label: 'Sombras', section: 'Window', key: 'Shadows', def: 0, choices: [
+  { label: 'Sombras', section: 'Window', key: 'Shadows', def: 1, touch: 0, q: [0, 0, 1, 2], choices: [
     [0, 'Não'], [1, '1'], [2, '2']] },
-  { label: 'Luzes dinâmicas', section: 'Window', key: 'DynamicLights', def: 1, touchLow: 0, choices: [
+  { label: 'Luzes dinâmicas', section: 'Window', key: 'DynamicLights', def: 2, touch: 1, touchLow: 0, q: [0, 1, 2, 2], choices: [
     [0, 'Não'], [1, 'Normais'], [2, 'Altas']] },
-  { label: 'Brilho (bloom)', section: 'Window', key: 'Bloom', def: 1, touch: 0, choices: [
+  { label: 'Brilho (bloom)', section: 'Window', key: 'Bloom', def: 1, touch: 0, q: [0, 1, 1, 2], choices: [
     [0, 'Não'], [1, 'Normal'], [2, 'Alto']] },
-  { label: 'Distância de desenho', section: 'Window', key: 'DrawDistance', def: 0, choices: [
+  { label: 'Distância de desenho', section: 'Window', key: 'DrawDistance', def: 1, touch: 0, q: [0, 0, 1, 2], choices: [
     [0, 'Normal'], [1, 'x1.5'], [2, 'x2'], [3, 'x3']] },
-  { label: 'Água melhorada', section: 'Window', key: 'WorldWater', def: 1, touchLow: 0, check: true },
+  { label: 'Água melhorada', section: 'Window', key: 'WorldWater', def: 1, touchLow: 0, q: [0, 1, 1, 1], check: true },
   { label: 'Efeito debaixo d\'água (Atlans)', section: 'Window', key: 'Underwater', def: 2, touch: 1, touchLow: 0, choices: [
     [0, 'Não'], [1, 'Sem ondulação'], [2, 'Completo']] },
   { label: 'Névoa de profundidade', section: 'Window', key: 'DepthFog', def: 0, check: true },
@@ -419,13 +422,13 @@ function buildMenu(configText) {
   const box = document.getElementById('options');
   box.textContent = '';
   // Padrões gráficos mais nítidos (uma vez, fora do celular): valem por cima do que estava salvo.
-  const sharper = !isTouchClient() && storageGet('mu-gfx') !== '2';
+  const sharper = !isTouchClient() && storageGet('mu-gfx') !== '3';
   for (const option of OPTIONS) {
     if (option.title) {
       const h = document.createElement('h2'); h.textContent = option.title; box.appendChild(h); continue;
     }
     let saved = option.local ? storageGet(option.local) : iniGet(configText, option.section, option.key);
-    if (sharper && option.sharp) saved = null;
+    if (sharper && (option.q || option.preset)) saved = null;
     if (option.text) {
       const row = document.createElement('label'); row.className = 'row';
       const name = document.createElement('span'); name.textContent = option.label; row.appendChild(name);
@@ -460,7 +463,20 @@ function buildMenu(configText) {
     row.appendChild(input);
     box.appendChild(row);
   }
-  if (sharper) storageSet('mu-gfx', '2');
+  if (sharper) storageSet('mu-gfx', '3');
+  // O nível de qualidade preenche as opções; mexer numa delas vira "Personalizada".
+  const preset = OPTIONS.find((o) => o.preset);
+  if (preset && preset.input) {
+    const graphics = OPTIONS.filter((o) => o.q && o.input);
+    preset.input.addEventListener('change', () => {
+      const level = Number(preset.input.value);
+      if (level < 0) return;
+      for (const o of graphics) {
+        if (o.check) o.input.checked = o.q[level] !== 0; else o.input.value = String(o.q[level]);
+      }
+    });
+    for (const o of graphics) o.input.addEventListener('change', () => { preset.input.value = '-1'; });
+  }
 }
 
 function readMenu(configText) {
