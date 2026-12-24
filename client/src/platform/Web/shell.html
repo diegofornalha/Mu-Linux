@@ -20,31 +20,81 @@
   /* En el celular, si no quedó en pantalla completa: arriba a la izquierda. */
   body.touch #fullscreen { left: 6px; right: auto; padding: 8px 12px; font-size: 13px; opacity: .85; }
 
-  /* Menú previo: opciones mientras el juego y los datos bajan de fondo. */
-  #menu { position: fixed; inset: 0; z-index: 3; display: none; overflow: auto;
-          background: radial-gradient(ellipse at center, #1c140a 0%, #000 75%);
-          font: 14px sans-serif; color: #d8c898; }
-  body.menu #menu { display: flex; align-items: center; justify-content: center; }
-  #menu .panel { width: min(520px, 92vw); margin: 16px; padding: 20px 24px;
-                 background: rgba(10, 8, 4, .9); border: 1px solid #6b5630; border-radius: 4px;
-                 box-shadow: 0 0 24px rgba(0,0,0,.8); }
-  #menu h1 { margin: 0 0 4px; font: 600 24px serif; color: #f0d890; text-align: center; letter-spacing: 1px; }
-  #menu .sub { margin: 0 0 16px; text-align: center; color: #9a8a60; font-size: 12px; }
-  #menu h2 { margin: 14px 0 6px; font: 600 12px sans-serif; color: #b09a60; text-transform: uppercase;
-             letter-spacing: 1px; border-bottom: 1px solid #3a2e18; padding-bottom: 3px; }
-  #menu .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0; }
-  #menu select { min-width: 170px; padding: 3px 6px; font: 13px sans-serif; color: #e8d8a8;
-                 background: #1a140a; border: 1px solid #5a4a2a; border-radius: 3px; }
-  #menu input[type=text] { width: 158px; padding: 3px 6px; font: 13px sans-serif; color: #e8d8a8;
-                           background: #1a140a; border: 1px solid #5a4a2a; border-radius: 3px; }
-  #menu input[type=checkbox] { width: 18px; height: 18px; accent-color: #b8902a; }
-  #menu .progress { height: 6px; margin: 16px 0 6px; background: #1a140a; border: 1px solid #3a2e18; border-radius: 3px; overflow: hidden; }
-  #menu .progress div { height: 100%; width: 0; background: linear-gradient(90deg, #6b5020, #d8a840); transition: width .3s; }
-  #menu .note { min-height: 16px; font-size: 12px; color: #9a8a60; text-align: center; }
-  #play { display: block; width: 100%; margin-top: 12px; padding: 10px; font: 600 16px sans-serif;
-          color: #1a1206; background: linear-gradient(#e8c060, #a87a20); border: 1px solid #f0d890;
-          border-radius: 3px; cursor: pointer; }
-  #play:disabled { color: #6a5a3a; background: #2a2214; border-color: #4a3a20; cursor: default; }
+  /* Página de apertura: la ilustración llena la pantalla y encima van el logo,
+     Jogar y la calidad, mientras el juego y los datos bajan de fondo. */
+  @font-face { font-family: Cinzel; src: url(img/cinzel.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
+  #menu { position: fixed; inset: 0; z-index: 3; display: none; overflow: auto; overscroll-behavior: contain;
+          color: #dce4f6; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: dark;
+          background: linear-gradient(rgba(6,14,40,0) 30%, rgba(6,14,40,.86) 62%, #060e28),
+                      #060e28 url(img/fundo.webp) center top / cover no-repeat; }
+  body.menu #menu { display: block; }
+  #menu .panel { box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
+                 width: min(880px, 100%); min-height: 100%; margin: 0 auto; padding: 24px 20px max(24px, 5vh); }
+  #menu .logo { width: clamp(150px, 42vh, 400px); height: auto; margin: auto 0; filter: drop-shadow(0 12px 28px rgba(0,0,0,.6)); }
+  #play { width: min(380px, 100%); min-height: 66px; margin-top: 20px; font: 800 27px/1 Cinzel, Palatino, Georgia, serif;
+          letter-spacing: .03em; color: #231604; background: linear-gradient(#fce8b4, #dba545 52%, #b87f25);
+          border: 1px solid #fff0c4; border-radius: 6px; cursor: pointer;
+          box-shadow: 0 0 0 4px rgba(4,9,26,.5), 0 10px 36px rgba(236,176,66,.34); }
+  #play:hover:enabled { background: linear-gradient(#fff2cd, #e8b556 52%, #c78c2e); }
+  #play:active:enabled { transform: translateY(1px); }
+  #play:disabled { color: #8d9dcb; background: #101c46; border-color: #2c3f7c; box-shadow: none; cursor: default; }
+  #menu .progress { width: min(380px, 100%); height: 4px; margin-top: 14px; background: rgba(220,228,246,.16); border-radius: 2px; overflow: hidden; }
+  #menu .progress div { height: 100%; width: 0; background: #f0c96a; transition: width .3s; }
+  body.loaded #menu .progress { visibility: hidden; }
+  #menu .note { min-height: 21px; margin: 8px 0 0; font-size: 14px; color: #aebbe2; text-align: center; }
+  /* Calidad: cuatro tarjetas (radios); el resto, en Opções avançadas. */
+  #quality { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; box-sizing: border-box;
+             min-width: 0; margin: 14px 0 0; padding: 0; border: 0; }
+  #quality legend { width: 100%; padding: 0 0 10px; font: 700 18px/1.2 Cinzel, Palatino, Georgia, serif; color: #f4dfa9; text-align: center; }
+  #quality label { position: relative; display: flex; cursor: pointer; }
+  #quality input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  #quality span { flex: 1; padding: 12px 14px 13px; font-size: 13.5px; line-height: 1.4; color: #b9c6ea;
+                  background: rgba(12,24,64,.82); border: 1px solid #2d4284; border-radius: 6px; }
+  #quality b { display: block; margin-bottom: 2px; font-size: 16px; color: #fff; }
+  #quality label:hover span { border-color: #7890dc; }
+  #quality input:checked + span { color: #f0e2bd; background: rgba(66,48,14,.9); border-color: #f0c96a; box-shadow: inset 0 0 0 1px #f0c96a; }
+  #quality input:checked + span b { color: #ffe39c; }
+  #quality input:focus-visible + span, #play:focus-visible, #advanced summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #advanced { width: 100%; }
+  #advanced summary { width: max-content; margin: 2px auto 0; padding: 10px 14px; color: #c7d2f3; text-decoration: underline;
+                      text-decoration-color: #4a62ad; text-underline-offset: 4px; list-style: none; border-radius: 6px; cursor: pointer; }
+  #advanced summary::-webkit-details-marker { display: none; }
+  #advanced summary:hover { color: #fff; }
+  #options { columns: 2 300px; column-gap: 40px; margin-top: 6px; padding: 6px 22px 18px; background: rgba(8,16,46,.94);
+             border: 1px solid #2d4284; border-radius: 6px; }
+  #options section { break-inside: avoid; }
+  #options h2 { margin: 0; padding: 16px 0 6px; font: 700 15px/1.2 Cinzel, Palatino, Georgia, serif; color: #f4dfa9; }
+  #options .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; font-size: 14px; }
+  #options select, #options input[type=text] { box-sizing: border-box; width: 192px; padding: 5px 8px; font: inherit; color: #eef2ff;
+             background: #14235a; border: 1px solid #3c539b; border-radius: 4px; }
+  #options input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #e0ac4a; }
+  /* Pantalla baja (celular acostado): a la izquierda logo y Jogar, a la derecha el resto. */
+  @media (max-height: 520px) and (min-width: 560px) {
+    #menu .panel { display: grid; grid-template-columns: 5fr 7fr; column-gap: 24px; align-content: center; padding: 14px 20px; }
+    #menu .panel > * { grid-column: 1; justify-self: center; }
+    #menu .logo { width: min(100%, 42vh * 2.05); margin: 0; align-self: end; }
+    #play { min-height: 54px; margin-top: 12px; font-size: 22px; }
+    #menu .progress { margin-top: 10px; }
+    #menu #quality { grid-column: 2; grid-row: 1 / span 4; align-self: center; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+    #quality legend { padding-bottom: 6px; font-size: 16px; }
+    #quality span { padding: 7px 10px 8px; font-size: 13px; line-height: 1.3; }
+    #menu #qualitynote { grid-column: 2; grid-row: 5; margin-top: 4px; }
+    #menu #advanced { grid-column: 1 / -1; }
+  }
+  @media (max-width: 559px) { #quality { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (prefers-reduced-motion: reduce) { #menu .progress div { transition: none; } }
+
+  /* Aviso de juego lento: ofrece bajar la calidad.  Nada cambia sin el click. */
+  #slow { position: fixed; left: 50%; top: 14px; z-index: 5; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+          box-sizing: border-box; width: max-content; max-width: calc(100vw - 24px); padding: 12px 14px 12px 18px; color: #dce4f6;
+          font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: rgba(8,16,46,.96);
+          border: 1px solid #f0c96a; border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  #slow p { margin: 0; max-width: 46ch; }
+  #slow b { display: block; color: #ffe39c; }
+  #slow button { flex: none; min-height: 40px; padding: 0 14px; font: inherit; font-weight: 600; color: #dce4f6; background: #14235a;
+                 border: 1px solid #3c539b; border-radius: 4px; cursor: pointer; }
+  #slow button.yes { color: #231604; background: linear-gradient(#fce8b4, #dba545 52%, #b87f25); border-color: #fff0c4; }
+  @media (max-width: 620px) { #slow { flex-wrap: wrap; justify-content: flex-end; } #slow p { flex: 1 1 100%; } }
 
   /* Controles táctiles (celular y tablet): una capa sobre el canvas que pasa
      los toques al juego como mouse, y botones para las teclas. */
@@ -164,14 +214,15 @@
 <div id="status"></div>
 <button id="fullscreen" title="Tela cheia: o jogo recebe todas as teclas (Ctrl+número, Ctrl+W...)">Tela cheia</button>
 <div id="menu">
-  <div class="panel">
-    <h1>MU Online</h1>
-    <p class="sub">Escolha as opções enquanto o jogo é preparado</p>
-    <div id="options"></div>
-    <div class="progress"><div id="bar"></div></div>
-    <div class="note" id="note">Carregando…</div>
+  <main class="panel">
+    <img class="logo" src="img/logo.webp" width="760" height="371" alt="MU Online">
     <button id="play" disabled>Jogar</button>
-  </div>
+    <div class="progress"><div id="bar"></div></div>
+    <p class="note" id="note" role="status">Carregando…</p>
+    <fieldset id="quality"><legend>Qualidade da imagem</legend></fieldset>
+    <p class="note" id="qualitynote"></p>
+    <details id="advanced"><summary>Opções avançadas</summary><div id="options"></div></details>
+  </main>
 </div>
 <svg id="touchdefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e2a8"/><stop offset="1" stop-color="#b98a3c"/></linearGradient>
@@ -200,7 +251,7 @@
 </div>
 <div id="tbar">
   <button class="game" data-icon="Inventory" data-key="KeyV" title="Inventário">Bolsa</button>
-  <button class="game" data-icon="Character" data-key="KeyC" title="Personagem">Pj</button>
+  <button class="game" data-icon="Character" data-key="KeyC" title="Personagem">Char</button>
   <button class="game" data-icon="Skill" id="skillsbtn" title="Escolher skill">Skills</button>
   <button class="game" data-icon="Party" id="socialbtn" title="Party, guild e trade">Social</button>
   <button class="game" data-icon="Moves" data-key="KeyM" title="Menu de mapas">Mapas</button>
@@ -225,7 +276,7 @@
   <button id="textenter" title="Enter">Enter</button>
   <button id="textclose" title="Fechar o teclado">X</button>
 </div>
-<div id="rotate">Girá el celular: el juego se ve acostado.</div>
+<div id="rotate">Gire o celular: o jogo é jogado deitado.</div>
 <script>
 // Táctil o no: lo decide la página una vez y se lo pasa al cliente (--mobile).
 // No alcanza con el user agent: una notebook táctil o una tablet con teclado
@@ -337,26 +388,17 @@ const GATEWAY = (LOCAL_PAGE && new URLSearchParams(location.search).get('gw'))
 // (WebPage::Size); "Automática" usa la de la página (índice 8 = 1440, más alto
 // que cualquier página común).
 const OPTIONS = [
-  { title: 'Tela' },
-  { label: 'Resolução', section: 'Window', key: 'Resolution', def: 8, touchLow: 1, choices: [
-    [8, 'Automática (a da página)'], [0, '480 de altura'], [1, '600 de altura'], [4, '720 de altura'],
-    [2, '768 de altura'], [6, '900 de altura'], [7, '1080 de altura']] },
-  { label: 'Tela cheia ao entrar', local: 'mu-fullscreen', def: 0, check: true },
-  { label: 'Limite de FPS', section: 'Window', key: 'FpsLimit', def: 60, touchLow: 30, choices: [
-    [30, '30'], [60, '60'], [120, '120'], [144, '144'], [0, 'Sem limite']] },
   { title: 'Gráficos' },
-  // Nível de qualidade: preenche as opções que têm "q" (Baixa, Média, Alta, Máxima).
-  { label: 'Qualidade', local: 'mu-quality', def: 2, touch: -1, preset: true, choices: [
-    [-1, 'Personalizada'], [0, 'Baixa'], [1, 'Média'], [2, 'Alta'], [3, 'Máxima']] },
-  { label: 'Qualidade das texturas', section: 'Window', key: 'TextureQuality', def: 2, touch: 0, q: [0, 1, 2, 2], choices: [
-    [0, 'Original'], [1, 'Mipmaps'], [2, 'Mipmaps + bicúbico']] },
+  // Las que llevan "q" cambian con el nivel de calidad (las columnas de QUALITY).
+  { label: 'Texturas', section: 'Window', key: 'TextureQuality', def: 2, touch: 0, q: [0, 1, 2, 2], choices: [
+    [0, 'Originais'], [1, 'Suaves de longe'], [2, 'Suaves e detalhadas']] },
   { label: 'Texturas HD', section: 'Window', key: 'HDTextures', def: 1, touch: 0, q: [0, 0, 1, 1], check: true },
-  { label: 'Antialiasing', section: 'Window', key: 'Antialiasing', def: 2, touch: 0, q: [0, 1, 2, 3], choices: [
+  { label: 'Contornos lisos', section: 'Window', key: 'Antialiasing', def: 2, touch: 0, q: [0, 1, 2, 3], choices: [
     [0, 'Não'], [1, 'FXAA'], [2, 'MSAA 4x'], [3, 'MSAA 4x + FXAA']] },
   { label: 'Nitidez', section: 'Window', key: 'Sharpness', def: 3, touch: 0, q: [0, 1, 3, 3], choices: [
     [0, 'Não'], [1, 'Baixa'], [2, 'Média'], [3, 'Alta']] },
   { label: 'Sombras', section: 'Window', key: 'Shadows', def: 1, touch: 0, q: [0, 0, 1, 2], choices: [
-    [0, 'Não'], [1, '1'], [2, '2']] },
+    [0, 'Não'], [1, 'Suaves'], [2, 'Fortes']] },
   { label: 'Luzes dinâmicas', section: 'Window', key: 'DynamicLights', def: 2, touch: 1, touchLow: 0, q: [0, 1, 2, 2], choices: [
     [0, 'Não'], [1, 'Normais'], [2, 'Altas']] },
   { label: 'Brilho (bloom)', section: 'Window', key: 'Bloom', def: 1, touch: 0, q: [0, 1, 1, 2], choices: [
@@ -364,19 +406,43 @@ const OPTIONS = [
   { label: 'Distância de desenho', section: 'Window', key: 'DrawDistance', def: 1, touch: 0, q: [0, 0, 1, 2], choices: [
     [0, 'Normal'], [1, 'x1.5'], [2, 'x2'], [3, 'x3']] },
   { label: 'Água melhorada', section: 'Window', key: 'WorldWater', def: 1, touchLow: 0, q: [0, 1, 1, 1], check: true },
-  { label: 'Efeito debaixo d\'água (Atlans)', section: 'Window', key: 'Underwater', def: 2, touch: 1, touchLow: 0, choices: [
+  { label: 'Efeito debaixo d\'água', section: 'Window', key: 'Underwater', def: 2, touch: 1, touchLow: 0, choices: [
     [0, 'Não'], [1, 'Sem ondulação'], [2, 'Completo']] },
   { label: 'Névoa de profundidade', section: 'Window', key: 'DepthFog', def: 0, check: true },
+  { title: 'Tela' },
+  { label: 'Resolução', section: 'Window', key: 'Resolution', def: 8, touchLow: 1, choices: [
+    [8, 'Automática'], [0, '480 de altura'], [1, '600 de altura'], [4, '720 de altura'],
+    [2, '768 de altura'], [6, '900 de altura'], [7, '1080 de altura']] },
+  { label: 'Tela cheia ao entrar', local: 'mu-fullscreen', def: 0, check: true },
+  { label: 'Limite de FPS', section: 'Window', key: 'FpsLimit', def: 60, touchLow: 30, choices: [
+    [30, '30'], [60, '60'], [120, '120'], [144, '144'], [0, 'Sem limite']] },
   { title: 'Controles' },
   { label: 'Controles', section: 'Input', key: 'ControlMode', def: 0, choices: [
-    [0, 'Automático'], [1, 'Clássico (mouse e teclado)'], [2, 'Joystick + mouse e teclado'],
-    [3, 'Toque + joystick']] },
+    [0, 'Automático'], [1, 'Mouse e teclado'], [2, 'Joystick, mouse e teclado'],
+    [3, 'Toque e joystick']] },
   { title: 'Conta' },
   { label: 'Usuário', section: 'User', key: 'Username', text: true, max: 10 },
   { title: 'Som' },
   { label: 'Som', section: 'Sound', key: 'EnableSound', def: 1, check: true },
   { label: 'Música', section: 'Sound', key: 'EnableMusic', def: 1, check: true },
 ];
+// Niveles de calidad: cada uno es una columna de "q".
+const QUALITY = [
+  ['Baixa', 'Só o essencial. Para computador fraco ou celular.'],
+  ['Média', 'Leve e suave. Roda na maioria dos computadores.'],
+  ['Alta', 'Texturas HD, sombras e luzes. A recomendada.'],
+  ['Máxima', 'Tudo no máximo. Pede uma boa placa de vídeo.'],
+];
+// El nivel al que corresponden los valores, o -1 si no es ninguno.
+function qualityOf(valueOf) {
+  return QUALITY.findIndex((_, level) => OPTIONS.every((o) => !o.q || valueOf(o) === o.q[level]));
+}
+const optionValue = (o) => o.check ? (o.input.checked ? 1 : 0) : Number(o.input.value);
+// En celular algunos efectos arrancan apagados; en uno modesto, más.
+function optionDefault(o) {
+  if (isLowEndTouch() && o.touchLow !== undefined) return o.touchLow;
+  return isTouchClient() && o.touch !== undefined ? o.touch : o.def;
+}
 
 // INI mínimo: conserva líneas, comentarios y claves que el menú no conoce.
 function iniGet(text, section, key) {
@@ -421,62 +487,74 @@ function storageSet(key, value) { try { localStorage.setItem(key, value); } catc
 function buildMenu(configText) {
   const box = document.getElementById('options');
   box.textContent = '';
+  let group = box;
   // Padrões gráficos mais nítidos (uma vez, fora do celular): valem por cima do que estava salvo.
   const sharper = !isTouchClient() && storageGet('mu-gfx') !== '3';
   for (const option of OPTIONS) {
     if (option.title) {
-      const h = document.createElement('h2'); h.textContent = option.title; box.appendChild(h); continue;
+      group = document.createElement('section'); box.appendChild(group);
+      const h = document.createElement('h2'); h.textContent = option.title; group.appendChild(h); continue;
     }
     let saved = option.local ? storageGet(option.local) : iniGet(configText, option.section, option.key);
-    if (sharper && (option.q || option.preset)) saved = null;
-    if (option.text) {
-      const row = document.createElement('label'); row.className = 'row';
-      const name = document.createElement('span'); name.textContent = option.label; row.appendChild(name);
-      const input = document.createElement('input');
-      input.type = 'text'; input.maxLength = option.max; input.value = saved || '';
-      input.autocomplete = 'username'; input.spellcheck = false;
-      option.input = input;
-      row.appendChild(input);
-      box.appendChild(row);
-      continue;
-    }
-    // En celular algunos efectos arrancan apagados; en uno modesto, más.
-    let def = option.def;
-    if (isTouchClient() && option.touch !== undefined) def = option.touch;
-    if (isLowEndTouch() && option.touchLow !== undefined) def = option.touchLow;
-    let value = saved === null || saved === '' || isNaN(Number(saved)) ? def : Number(saved);
+    if (sharper && option.q) saved = null;
     const row = document.createElement('label'); row.className = 'row';
     const name = document.createElement('span'); name.textContent = option.label; row.appendChild(name);
     let input;
-    if (option.check) {
-      input = document.createElement('input'); input.type = 'checkbox'; input.checked = value !== 0;
+    if (option.text) {
+      input = document.createElement('input');
+      input.type = 'text'; input.maxLength = option.max; input.value = saved || '';
+      input.autocomplete = 'username'; input.spellcheck = false;
     } else {
-      input = document.createElement('select');
-      // Un valor del INI que no está en la lista se conserva como opción.
-      if (!option.choices.some(([v]) => v === value)) option.choices = option.choices.concat([[value, String(value)]]);
-      for (const [v, text] of option.choices) {
-        const o = document.createElement('option'); o.value = v; o.textContent = text; o.selected = v === value;
-        input.appendChild(o);
+      const value = saved === null || saved === '' || isNaN(Number(saved)) ? optionDefault(option) : Number(saved);
+      if (option.check) {
+        input = document.createElement('input'); input.type = 'checkbox'; input.checked = value !== 0;
+      } else {
+        input = document.createElement('select');
+        // Un valor del INI que no está en la lista se conserva como opción.
+        if (!option.choices.some(([v]) => v === value)) option.choices = option.choices.concat([[value, String(value)]]);
+        for (const [v, text] of option.choices) {
+          const o = document.createElement('option'); o.value = v; o.textContent = text; o.selected = v === value;
+          input.appendChild(o);
+        }
       }
     }
     option.input = input;
     row.appendChild(input);
-    box.appendChild(row);
+    group.appendChild(row);
   }
   if (sharper) storageSet('mu-gfx', '3');
-  // O nível de qualidade preenche as opções; mexer numa delas vira "Personalizada".
-  const preset = OPTIONS.find((o) => o.preset);
-  if (preset && preset.input) {
-    const graphics = OPTIONS.filter((o) => o.q && o.input);
-    preset.input.addEventListener('change', () => {
-      const level = Number(preset.input.value);
-      if (level < 0) return;
-      for (const o of graphics) {
-        if (o.check) o.input.checked = o.q[level] !== 0; else o.input.value = String(o.q[level]);
-      }
+  buildQuality();
+}
+
+// Las cuatro tarjetas.  La elegida no se guarda aparte: es la que coincide con
+// los valores de las opciones, vengan de la tarjeta, de las avanzadas o del juego.
+function buildQuality() {
+  const cards = document.getElementById('quality'), radios = [];
+  for (const old of cards.querySelectorAll('label')) old.remove();
+  const graphics = OPTIONS.filter((o) => o.q);
+  const show = () => {
+    const level = qualityOf(optionValue);
+    radios.forEach((radio, i) => { radio.checked = i === level; });
+    const tuned = isTouchClient() && graphics.every((o) => optionValue(o) === optionDefault(o));
+    document.getElementById('qualitynote').textContent = level >= 0 ? ''
+      : tuned ? 'Ajustada para este celular.' : 'Personalizada: você mudou algo nas opções avançadas.';
+  };
+  QUALITY.forEach(([title, text], level) => {
+    const card = document.createElement('label'), radio = document.createElement('input');
+    const body = document.createElement('span'), name = document.createElement('b');
+    radio.type = 'radio'; radio.name = 'quality'; radio.value = level;
+    name.textContent = title;
+    body.append(name, text);
+    card.append(radio, body);
+    cards.appendChild(card);
+    radios.push(radio);
+    radio.addEventListener('change', () => {
+      for (const o of graphics) { if (o.check) o.input.checked = o.q[level] !== 0; else o.input.value = String(o.q[level]); }
+      show();
     });
-    for (const o of graphics) o.input.addEventListener('change', () => { preset.input.value = '-1'; });
-  }
+  });
+  for (const o of graphics) o.input.addEventListener('change', show);
+  show();
 }
 
 function readMenu(configText) {
@@ -509,6 +587,7 @@ const CACHE_NAME = 'mu-files';
 let bootTotal = 0, bootDone = 0;
 function showProgress() {
   document.getElementById('bar').style.width = (bootTotal ? 100 * bootDone / bootTotal : 0) + '%';
+  document.body.classList.toggle('loaded', bootTotal > 0 && bootDone >= bootTotal);
 }
 
 // Mensaje fijo encima de todo: el juego no puede seguir.
@@ -533,7 +612,7 @@ var Module = {
   print: (t) => console.log(t),
   printErr: (t) => console.warn(t),
   // Error fatal (sin memoria, fallo del wasm): que no quede la página negra.
-  onAbort: (what) => showFatal('El juego se detuvo por un error' + (what ? ': ' + what : '') + '. Recargá la página para volver a entrar.'),
+  onAbort: (what) => showFatal('O jogo parou por causa de um erro' + (what ? ': ' + what : '') + '. Recarregue a página para entrar de novo.'),
   setStatus: (t) => setNote(t),
   preRun: [function (M) {
     const FS = M.FS, ENV = M.ENV, IDBFS = M.IDBFS;
@@ -731,8 +810,8 @@ var Module = {
   onRuntimeInitialized() {
     const play = document.getElementById('play');
     // Sin WebGPU o sin aislamiento de origen (hilos) el juego no arranca.
-    const noGpu = 'Este navegador o dispositivo no tiene WebGPU, que el juego necesita para dibujar. '
-                + 'Hace falta Chrome o Edge actualizados; en celular, Android 12 o más nuevo.';
+    const noGpu = 'Este navegador ou aparelho não tem WebGPU, que o jogo usa para desenhar. '
+                + 'Use o Chrome ou o Edge atualizados; no celular, Android 12 ou mais novo.';
     if (!navigator.gpu) { setNote(blockedNote = noGpu); return; }
     if (!crossOriginIsolated) { setNote('A página não ficou isolada (faltam cabeçalhos do site): o jogo não pode iniciar.'); return; }
     // El navegador puede tener WebGPU y no darle placa a este dispositivo
@@ -742,7 +821,7 @@ var Module = {
       if (!adapter) { setNote(blockedNote = noGpu); return; }
       play.disabled = false;
       if (bootDone < bootTotal) setNote('Baixando dados em segundo plano; já dá para jogar');
-      else setNote(isLowEndTouch() ? 'Pronto (gráficos no mínimo para este telefone; dá para mudar acima)' : 'Pronto');
+      else setNote('Pronto');
     });
   },
 };
@@ -912,7 +991,7 @@ function startTouchControls() {
       document.body.classList.remove('socializing', 'baropen');
       if (button.dataset.tap) { tapKey(button.dataset.tap); return; }
       command = button.dataset.command;
-      toast('Parate al lado del jugador y tocalo.');
+      toast('Fique ao lado do jogador e toque nele.');
       clearTimeout(commandTimer); commandTimer = setTimeout(cancelCommand, 15000);
     });
   }
@@ -1014,8 +1093,8 @@ function startTouchControls() {
       grid.appendChild(button);
     });
     hint.textContent = grid.childElementCount
-      ? 'Tocá un skill para elegirlo.  Después, tocá un círculo del anillo si querés dejarlo ahí.'
-      : 'Este personaje todavía no tiene skills.';
+      ? 'Toque numa skill para escolher.  Depois, toque num círculo do anel se quiser deixá-la ali.'
+      : 'Este personagem ainda não tem skills.';
   }
   ringButtons.forEach((button, i) => {
     hold(button, () => {
@@ -1122,6 +1201,14 @@ if (isTouchClient()) {
   // Lo que guardaba la versión anterior (contraseña en el navegador): se borra.
   try { localStorage.removeItem('mu-account-user'); localStorage.removeItem('mu-account-pass'); } catch (e) {}
 }
+// Enter en la página de apertura es Jogar, salvo escribiendo o abriendo una opción.
+addEventListener('keydown', (e) => {
+  const play = document.getElementById('play');
+  if (e.key !== 'Enter' || e.repeat || play.disabled || !document.body.classList.contains('menu')) return;
+  if (e.target !== document.body && e.target.name !== 'quality') return;
+  e.preventDefault();
+  play.click();
+});
 document.getElementById('play').addEventListener('click', () => {
   const M = Module, FS = M.FS;
   // Ingreso con la sesión del sitio: cuando el juego muestra el cuadro de
@@ -1169,7 +1256,7 @@ document.getElementById('play').addEventListener('click', () => {
   const failed = (e) => {
     if (!e || e === 'unwind' || e.name === 'ExitStatus') return;
     console.error(e);
-    showFatal('El juego se detuvo por un error: ' + (e.message || e) + '. Recargá la página para volver a entrar.');
+    showFatal('O jogo parou por causa de um erro: ' + (e.message || e) + '. Recarregue a página para entrar de novo.');
   };
   try {
     const run = M.callMain(M.arguments);
@@ -1180,13 +1267,14 @@ document.getElementById('play').addEventListener('click', () => {
 
 // ── Cuadros por segundo ─────────────────────────────────────────────────────
 // El juego cuenta sus cuadros en Module.muFrames (WebPage.cpp) y acá se saca el
-// promedio de cada segundo.  Con ?fps=1 se ve en una esquina.
+// promedio de cada segundo.  Con ?fps=1 se ve en una esquina.  Diez segundos
+// seguidos por debajo de 30 dentro de un mapa: se ofrece bajar la calidad.
 function watchFrames() {
-  let box = null, frames = 0, since = performance.now();
+  let box = null, frames = 0, since = performance.now(), slow = 0;
   if (new URLSearchParams(location.search).has('fps')) {
     box = document.createElement('div');
     box.style.cssText = 'position:fixed;left:8px;top:8px;z-index:6;padding:3px 8px;border-radius:4px;' +
-      'font:600 13px/1.4 system-ui,sans-serif;color:#e8d8a8;background:rgba(0,0,0,.6);pointer-events:none';
+      'font:600 13px/1.4 system-ui,sans-serif;color:#ffe39c;background:rgba(8,16,46,.8);pointer-events:none';
     document.body.appendChild(box);
   }
   setInterval(() => {
@@ -1194,9 +1282,47 @@ function watchFrames() {
     const fps = (total - frames) * 1000 / (now - since);
     frames = total; since = now;
     // Con la pestaña oculta el navegador casi no da cuadros: no dice nada.
-    if (document.hidden) return;
+    if (document.hidden || !Module.muHud || !Module.muHud.inGame) { slow = 0; if (document.hidden) return; }
     if (box) box.textContent = Math.round(fps) + ' FPS';
+    if (!Module.muHud || !Module.muHud.inGame) return;
+    slow = fps < slowLimit() ? slow + 1 : 0;
+    if (slow === 10) offerLighter(fps);
   }, 1000);
+}
+const gameConfig = () => { try { return new TextDecoder().decode(Module.FS.readFile(CONFIG)); } catch (e) { return ''; } };
+// Con el límite de cuadros en 30, un juego sano anda apenas por debajo de 30.
+const slowLimit = () => Number(iniGet(gameConfig(), 'Window', 'FpsLimit')) === 30 ? 24 : 30;
+let lighterOffered = false;
+function offerLighter(fps) {
+  if (lighterOffered) return;
+  const config = gameConfig();
+  const level = qualityOf((o) => { const v = iniGet(config, o.section, o.key); return v === null ? optionDefault(o) : Number(v); });
+  // En Baixa no hay a dónde bajar; y al que ya dijo que no, no se le insiste.
+  if (level === 0 || storageGet('mu-slow-no') === String(level)) return;
+  lighterOffered = true;
+  const target = level === 1 ? 0 : 1;
+  const box = document.createElement('div'), text = document.createElement('p'), title = document.createElement('b');
+  const yes = document.createElement('button'), no = document.createElement('button');
+  box.id = 'slow'; box.setAttribute('role', 'status');
+  title.textContent = 'O jogo está lento: ' + Math.round(fps) + ' quadros por segundo.';
+  text.append(title, 'Dá para passar a qualidade para ' + QUALITY[target][0] + '. O jogo reabre e você entra de novo.');
+  yes.className = 'yes'; yes.textContent = 'Deixar mais leve'; no.textContent = 'Agora não';
+  // El teclado sigue en el juego: los botones no toman el foco.
+  box.addEventListener('mousedown', (e) => e.preventDefault());
+  no.addEventListener('click', () => { storageSet('mu-slow-no', String(level)); box.remove(); });
+  yes.addEventListener('click', () => {
+    yes.disabled = no.disabled = true;
+    let next = gameConfig();
+    for (const o of OPTIONS) if (o.q) next = iniSet(next, o.section, o.key, o.q[target]);
+    Module.FS.writeFile(CONFIG, next);
+    Module.FS.writeFile(SAVED_CONFIG, next);
+    Module.muLeaving = true;   // el aviso de "¿salir de la página?" no corresponde
+    const reopen = () => location.reload();
+    setTimeout(reopen, 1500);  // por si el guardado no contesta
+    try { Module.FS.syncfs(false, reopen); } catch (e) { reopen(); }
+  });
+  box.append(text, no, yes);
+  document.body.appendChild(box);
 }
 </script>
 <!-- {{{ SCRIPT }}} : se carga abajo, según lo que soporte el navegador -->
@@ -1209,10 +1335,10 @@ function watchFrames() {
   // avisar ya y no bajarlo.  El navegador ignora las cabeceras COOP/COEP fuera
   // de un contexto seguro, así que por HTTP (salvo localhost) nunca se aísla.
   const isolatedNote = !window.isSecureContext
-    ? 'La página se abrió por HTTP y el juego necesita HTTPS: el sitio tiene que tener un certificado '
-      + '(o abrirse desde el mismo equipo con http://localhost).'
-    : 'La página no quedó aislada (faltan las cabeceras Cross-Origin-Opener-Policy y '
-      + 'Cross-Origin-Embedder-Policy del sitio): el juego no puede arrancar.';
+    ? 'A página foi aberta por HTTP e o jogo precisa de HTTPS: o site tem que ter um certificado '
+      + '(ou ser aberto no mesmo computador com http://localhost).'
+    : 'A página não ficou isolada (faltam os cabeçalhos Cross-Origin-Opener-Policy e '
+      + 'Cross-Origin-Embedder-Policy do site): o jogo não pode iniciar.';
   if (!window.crossOriginIsolated) setNote(blockedNote = isolatedNote);
 }
 if (window.crossOriginIsolated) {
