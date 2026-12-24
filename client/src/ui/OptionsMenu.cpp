@@ -903,6 +903,11 @@ UserFontSettings CurrentFont()
         font = UserFontSettings{};
         Platform::TextCopySecure(font.faceName, "Arial");
         font.height = gFont.GetHeight();
+#ifdef __EMSCRIPTEN__
+        // Sin [Font] la letra ya va suavizada (CFont::CreatePortableFonts):
+        // cambiar la negrita o el tamaño no tiene que sacarle el suavizado.
+        font.quality = ANTIALIASED_QUALITY;
+#endif
     }
     return font;
 }
@@ -924,7 +929,7 @@ void COptionsMenu::RenderFont()
     RenderToggle((float)RowY(row++), gClientText.Get(ClientTextId::FontItalic), font.italic != 0);
     char text[16];
     Platform::TextFormatSecure(text, "%d", font.height);
-    RenderSelector((float)RowY(row++), text, font.height > 1, font.height < 25);
+    RenderSelector((float)RowY(row++), text, font.height > 1, font.height < MAX_FONT_HEIGHT);
 #ifdef MU_SDL_FONTS
     // DESVIACION (Fase 4): sólo existen en el renderer de texto propio.
     RenderToggle((float)RowY(row++), gClientText.Get(ClientTextId::FontSmooth), font.quality != NONANTIALIASED_QUALITY);
@@ -959,7 +964,7 @@ bool COptionsMenu::UpdateFont()
         if (clicked) { font.italic = !font.italic; ApplyFont(font); }
         return true;
     }
-    step = UpdateSelector(RowY(row++), font.height > 1, font.height < 25);
+    step = UpdateSelector(RowY(row++), font.height > 1, font.height < MAX_FONT_HEIGHT);
     if (step != INT_MIN) {
         if (step) { font.height += step; ApplyFont(font); }
         return true;

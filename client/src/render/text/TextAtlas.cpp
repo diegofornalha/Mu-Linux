@@ -5,6 +5,7 @@
 #include "platform/SDL3/SDLFont.h"
 #include "render/BufferedDraw.h"
 #include "app/config/UserSettings.h"
+#include <algorithm>
 #include <cmath>
 #include <unordered_map>
 #include <vector>
@@ -114,6 +115,8 @@ void Draw(const TextEngine::ShapedText& text, float x, float baseline,
     // Contorno o sombra: el mismo texto en negro corrido de a un píxel, debajo
     // del color. El alfa es el del texto, así no se ve más fuerte que él.
     // (y va hacia arriba: la sombra cae a y - 1.)
+    // El corrimiento crece con la pantalla: en una Retina o un 4K un píxel no
+    // se llega a ver.
     const auto pass = [&](float dx, float dy, unsigned char pr, unsigned char pg, unsigned char pb) {
     for (int page = 0; page < (int)pages.size(); ++page) {
         bool any = false;
@@ -148,13 +151,14 @@ void Draw(const TextEngine::ShapedText& text, float x, float baseline,
     // El contorno y la sombra son negros: sobre texto oscuro (el negro de los
     // mensajes de susurro, party y guild) lo engrosan hasta que no se lee.
     const bool dark = r * 299 + g * 587 + b * 114 < 80 * 1000;
+    const float step = std::max(1.0f, std::floor((float)gWindow.GetHeight() / 1000.0f + 0.5f));
     if (dark) {
     } else if (gUserSettings.GetTextOutline()) {
         for (int oy = -1; oy <= 1; ++oy)
             for (int ox = -1; ox <= 1; ++ox)
-                if (ox || oy) pass(float(ox), float(oy), 0, 0, 0);
+                if (ox || oy) pass(float(ox) * step, float(oy) * step, 0, 0, 0);
     } else if (gUserSettings.GetTextShadow()) {
-        pass(1.0f, -1.0f, 0, 0, 0);
+        pass(step, -step, 0, 0, 0);
     }
     pass(0.0f, 0.0f, r, g, b);
     Gfx::PopAttrib();

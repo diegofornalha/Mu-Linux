@@ -613,7 +613,12 @@ void __cdecl RenderBoolean(int x, int y, intptr_t c)
     byte_7E11D6E = 1;
     int drawX = x * (int)gWindow.GetWidth() / 640;
     int drawY = y * (int)gWindow.GetHeight() / 480;
+#ifndef MU_SDL_FONTS
+    // El alto de la superficie donde la rasteriza GDI.  Con el atlas de glifos
+    // no hay superficie, y bajar acá el alto de la fuente (que es de toda la
+    // interfaz) descolocaba el texto a partir de 1600 px de alto.
     gFont.LimitHeight(32);
+#endif
     int fontHeight = gFont.GetHeight();
 
     auto ClearFontRows = [&](int rows) {

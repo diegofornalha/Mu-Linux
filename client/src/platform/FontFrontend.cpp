@@ -59,9 +59,11 @@ void CFont::Create(DWORD windowWidth)
     // En el navegador se dibuja a la resolución real de la pantalla (Retina,
     // 4K): con el tope de 15 px la letra quedaba chica.  Crece con el alto,
     // algo menos que la interfaz (12 px cada 480), para no desbordar cuadros.
+    // El tope es el de un 4K vertical: con uno más bajo (28), en una Retina la
+    // letra salía un cuarto más chica que en 1080p respecto de los cuadros.
     if (!cfg.present) {
         const int scaled = (int)(gWindow.GetHeight() / 50);
-        if (scaled > m_Height) m_Height = scaled > 28 ? 28 : scaled;
+        if (scaled > m_Height) m_Height = scaled > 44 ? 44 : scaled;
     }
 #endif
     CreatePortableFonts(windowWidth);

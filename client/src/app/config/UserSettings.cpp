@@ -13,6 +13,7 @@
 #include <cerrno>
 #include <climits>
 #include <cctype>
+#include <cstring>
 
 extern "C" void DbgLogPublic(const char* msg);
 
@@ -71,6 +72,22 @@ int ReadFlag(const char* section, const char* key, const char* iniPath)
 }
 
 const char* AntilagKey(int option) { return Opt::kAntilagKeys[option]; }
+
+// true si [Font] trae la fuente y no sólo los efectos del texto, que se guardan
+// en la misma sección (SetTextEffects).
+bool HasFontKeys(const char* iniPath)
+{
+    char section[1024] = {};
+    if (Platform::GetFileSystem().ReadIniSection("Font", section, sizeof(section) - 1, iniPath) == 0) return false;
+    static const char* const effects[] = { "TextShadow", "TextOutline", "ColorEmoji" };
+    for (const char* line = section; *line; line += strlen(line) + 1) {
+        bool effect = false;
+        for (const char* key : effects)
+            effect = effect || Platform::TextCompareIgnoreCaseN(line, key, strlen(key)) == 0;
+        if (!effect) return true;
+    }
+    return false;
+}
 
 } // namespace
 
@@ -149,15 +166,17 @@ void CUserSettings::Load(const char* iniPath)
         DbgLogPublic(line);
     }
 
-    // [Font]: si la sección existe, cada clave que falte toma el default del DLL.
-    char section[8] = {};
-    if (Platform::GetFileSystem().ReadIniSection("Font", section, sizeof(section), iniPath) > 0) {
+    // [Font]: si la sección trae la fuente, cada clave que falte toma el default
+    // del DLL. DESVIACION: con los efectos del texto solos no alcanza; prender
+    // la sombra en Opciones hacía que la próxima vez el juego arrancara con
+    // Verdana 13 sin suavizar.
+    if (HasFontKeys(iniPath)) {
         UserFontSettings& f = m_Font;
         f.present = true;
         Platform::GetFileSystem().ReadIniString("Font", "FontName", "Verdana", f.faceName, sizeof(f.faceName), iniPath);
         int height;
         if (TryReadInt("Font", "FontHeight", iniPath, height))
-            f.height = height < -25 ? -25 : (height > 25 ? 25 : height);
+            f.height = height < -MAX_FONT_HEIGHT ? -MAX_FONT_HEIGHT : (height > MAX_FONT_HEIGHT ? MAX_FONT_HEIGHT : height);
         f.bold = ReadFlag("Font", "FontBold", iniPath) > 0;
         f.italic = ReadFlag("Font", "FontItalic", iniPath) > 0;
         f.charset   = ReadRange("Font", "FontCharset", iniPath, 0, 255, DEFAULT_CHARSET);
@@ -168,7 +187,8 @@ void CUserSettings::Load(const char* iniPath)
     }
 
     // Independientes de que exista la fuente propia: valen con cualquiera.
-    m_TextShadow = ReadFlag("Font", "TextShadow", iniPath) > 0;
+    const int shadow = ReadFlag("Font", "TextShadow", iniPath);
+    m_TextShadow = shadow < 0 ? DefaultTextShadow : shadow > 0;
     m_TextOutline = ReadFlag("Font", "TextOutline", iniPath) > 0;
     m_ColorEmoji = ReadFlag("Font", "ColorEmoji", iniPath) != 0;
 
@@ -435,7 +455,8 @@ void CUserSettings::SetTextEffects(bool shadow, bool outline, bool colorEmoji)
 void CUserSettings::ResetFont()
 {
     m_Font = UserFontSettings{};
-    m_TextShadow = m_TextOutline = false;
+    m_TextShadow = DefaultTextShadow;
+    m_TextOutline = false;
     m_ColorEmoji = true;
     if (m_IniPath[0]) Platform::GetFileSystem().WriteIniString("Font", NULL, NULL, m_IniPath);
 }

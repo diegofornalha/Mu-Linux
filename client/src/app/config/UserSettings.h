@@ -79,13 +79,21 @@ enum eAntilag {
     MAX_ANTILAG
 };
 
+// Alto máximo de la fuente propia. En el navegador el canvas mide lo que la
+// pantalla en píxeles reales (Retina, 4K) y con 25 la letra queda diminuta.
+#ifdef __EMSCRIPTEN__
+constexpr int MAX_FONT_HEIGHT = 60;
+#else
+constexpr int MAX_FONT_HEIGHT = 25;                // como el DLL
+#endif
+
 // Config.ini [Font], con los mismos defaults que el DLL (Font.cpp) para las
-// claves que falten. `present` es false si la sección no existe: entonces
-// CFont usa la fuente del binario (Arial, alto según la resolución).
+// claves que falten. `present` es false si la sección no trae la fuente:
+// entonces CFont usa la del binario (Arial, alto según la resolución).
 struct UserFontSettings {
     bool present      = false;
     char faceName[32] = "Verdana";
-    int  height       = 13;                       // tope 25, como el DLL
+    int  height       = 13;                       // tope MAX_FONT_HEIGHT
     int  bold         = 0;
     int  italic       = 0;
     int  charset      = DEFAULT_CHARSET;
@@ -273,7 +281,14 @@ private:
     bool m_Antilag[MAX_ANTILAG] = {};
     bool m_PvPWithoutControl = false;
     int  m_Language = USER_LANG_DEFAULT;
-    bool m_TextShadow = false;
+    // En el navegador la sombra viene prendida: la letra va suavizada y a la
+    // resolución de la pantalla, y sin ella se pierde sobre fondos claros.
+#ifdef __EMSCRIPTEN__
+    static constexpr bool DefaultTextShadow = true;
+#else
+    static constexpr bool DefaultTextShadow = false;
+#endif
+    bool m_TextShadow = DefaultTextShadow;
     bool m_TextOutline = false;
     bool m_ColorEmoji = true;
     int  m_MiniMapAlpha = 10;   // defaults del DLL

@@ -52,14 +52,13 @@ void __cdecl Font_RenderTextToBitmap(int p1, int p2, LPCSTR p3, int p4, int p5, 
     RenderProfile::TextScope profileWholeText(RenderProfile::TextWork::Total);
 #ifdef MU_SDL_FONTS
     {
-        int width = p1;
-        const int maxW = (int)(*(float*)(&DAT_083a7cc0));
-        if (maxW > 0 && width > maxW) width = maxW;
-        const int maxH = (int)(*(float*)(&DAT_083a7cc4));
+        // Sin los topes de la superficie de 256x32 del original: acá no se usa,
+        // y recortaban el fondo de las burbujas anchas o de letra grande (el
+        // texto seguía entero, fuera de su cuadro).
         pending.valid = true;
         pending.text = *p3 != '\n';
-        pending.width = width;
-        pending.height = maxH < p2 ? maxH : p2;
+        pending.width = p1;
+        pending.height = p2;
         pending.x = p6;
         pending.split = p8 ? p8 : p1;
         pending.prefix = (pending.text && p9) ? p9 : "";
