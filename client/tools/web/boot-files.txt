@@ -870,8 +870,15 @@ Content/ui/interface/Sell_01.ozj
 Content/ui/interface/Sell_02.ozj
 Content/ui/interface/Repair_01.ozj
 Content/ui/interface/Repair_02.ozj
-Content/ui/interface/Level_01.ozj
-Content/ui/interface/Level_02.ozj
+Content/ui/interface/Level_plus01.ozt
+Content/ui/interface/Level_plus02.ozt
+Content/ui/interface/Level_plus03.ozt
+Content/ui/interface/Level_plus04.ozt
+Content/ui/interface/Level_wide01.ozt
+Content/ui/interface/Level_wide02.ozt
+Content/ui/interface/Level_wide03.ozt
+Content/ui/interface/Level_wide04.ozt
+Content/ui/interface/Level_digits.ozt
 Content/ui/interface/Accept_box01.ozj
 Content/ui/interface/Accept_box02.ozj
 Content/ui/interface/Mix_button1.ozj

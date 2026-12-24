@@ -139,8 +139,8 @@
 285 = ["Interface/sell_02.jpg", "nearest", "clamp"]
 286 = ["Interface/repair_01.jpg", "nearest", "clamp"]
 287 = ["Interface/repair_02.jpg", "nearest", "clamp"]
-288 = ["Interface/level_01.jpg", "nearest", "clamp"]
-289 = ["Interface/level_02.jpg", "nearest", "clamp"]
+288 = ["Interface/Level_plus01.tga", "linear", "clamp"]
+289 = ["Interface/Level_plus02.tga", "linear", "clamp"]
 290 = ["Interface/accept_box01.jpg", "nearest", "clamp"]
 291 = ["Interface/accept_box02.jpg", "nearest", "clamp"]
 292 = ["Interface/mix_button1.jpg", "nearest", "clamp"]
@@ -150,6 +150,14 @@
 296 = ["Interface/lock_03.jpg", "nearest", "clamp"]
 297 = ["Interface/lock_04.jpg", "nearest", "clamp"]
 34 = ["Interface/guild.tga", "nearest", "clamp"]
+# botones de puntos de la ventana de personaje (ui/StatPointButtons.cpp)
+1521 = ["Interface/Level_plus03.tga", "linear", "clamp"]
+1522 = ["Interface/Level_plus04.tga", "linear", "clamp"]
+1523 = ["Interface/Level_wide01.tga", "linear", "clamp"]
+1524 = ["Interface/Level_wide02.tga", "linear", "clamp"]
+1525 = ["Interface/Level_wide03.tga", "linear", "clamp"]
+1526 = ["Interface/Level_wide04.tga", "linear", "clamp"]
+1527 = ["Interface/Level_digits.tga", "linear", "clamp"]
 
 [intro]   # logo de Webzen (Scene_Intro)
 12 = ["Local/Webzenlogo.jpg", "nearest", "clamp"]

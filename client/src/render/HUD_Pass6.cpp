@@ -906,64 +906,18 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
     RenderText(iPosX + 24, iPosY + 95, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
 
     // ── Stat-add [+] buttons (sprites 0x120 / 0x121) ────────────────────────
-    // La geometría sale de IDA sub_4E5DE0 L94-98, que es donde el binario testea
-    // estos botones (no de OpenMU PrintPlayer.cpp):
-    //     x ∈ [CharacterInfoStartX+125, +149)      (24 px)
-    //     y ∈ [CharacterInfoStartY+115+60*row, +24)
     // Gate: LevelUpPoint = *(WORD*)(CharacterAttribute+0x54) != 0.
-    //   Sprite 0x120 (288): normal   0x121 (289): hover/pressed
     // El click y el envío del F3/06 los hace CharacterInfo_HitTest — acá sólo se dibuja.
-    int availPts = (int)*(unsigned short*)(CA + 84);
-    auto draw_plus_button = [&](int row, int statSlot) {
-        if (availPts <= 0) return;
-        float btnX = (float)iPosX + 125.0f;
-        float btnY = (float)(iPosY + 115 + 60 * row);
-        bool hover = ((double)MouseX >= btnX && (double)MouseX < btnX + 24.0 &&
-                      (double)MouseY >= btnY && (double)MouseY < btnY + 24.0);
-        // Tap clicks (DOWN+UP within one frame) lose MouseLButtonPush before this render
-        // runs — WM_LBUTTONUP clears it.  Use the latched click-event flag
-        // MouseLButtonPop instead (set on UP, sticks until consumed). Hover-without-click
-        // still highlights via 4124 for held clicks.
-        // SOLO render + highlight: el CLICK (y el envío del F3/06) lo maneja
-        // `CharacterInfo_HitTest` (port de sub_4E5DE0 L85-244), que es donde el
-        // binario original tiene el hit-test de estos botones. Mandarlo también acá
-        // duplicaría el paquete.
-        bool pressed = hover && (MouseLButtonPush != 0 || MouseLButtonPop != 0);
-        (void)statSlot;
-        BufferedDraw::Color3f(1.0f, 1.0f, 1.0f);
-        GL_DrawTexture(pressed ? 0x121 : 0x120,
-                     btnX, btnY, 24.0f, 24.0f,
-                     0.0f, 0.0f, 0.75f, 0.75f, 1, 1);
-
-        // DESVIACION: botón "+100" (o los puntos que queden).  Como el [+], acá
-        // sólo se dibuja; el click está en CharacterInfo_HitTest.
-        const float bulkX = (float)(iPosX + StatPointButtons::BulkX);
-        const float bulkW = (float)StatPointButtons::BulkWidth;
-        const float bulkH = (float)StatPointButtons::BulkHeight;
-        const bool bulkHover = (float)MouseX >= bulkX && (float)MouseX < bulkX + bulkW &&
-                               (float)MouseY >= btnY && (float)MouseY < btnY + bulkH;
-        const bool bulkPressed = bulkHover && (MouseLButtonPush != 0 || MouseLButtonPop != 0);
-        EnableAlphaTest(true);
-        BufferedDraw::Color4f(0.72f, 0.58f, 0.30f, 1.0f);    // borde dorado
-        GL_DrawRect(bulkX, btnY + 2.0f, bulkW, bulkH - 4.0f);
-        if (bulkPressed)    BufferedDraw::Color4f(0.05f, 0.20f, 0.40f, 1.0f);
-        else if (bulkHover) BufferedDraw::Color4f(0.20f, 0.55f, 0.95f, 1.0f);
-        else                BufferedDraw::Color4f(0.12f, 0.36f, 0.66f, 1.0f);
-        GL_DrawRect(bulkX + 1.0f, btnY + 3.0f, bulkW - 2.0f, bulkH - 6.0f);
-        GL_ResetState();
-        EnableAlphaTest(true);
-        BufferedDraw::Color3f(1.0f, 1.0f, 1.0f);
-        char bulkText[16];
-        Platform::TextFormat(bulkText, "+%d", StatPointButtons::BulkPoints(availPts));
-        m_dwBackColor = 0;
-        m_dwTextColor = 0xFFFFFFFFu;
-        RenderText((int)bulkX, (int)btnY + 6, bulkText,
-                   (int)bulkW * (int)gWindow.GetWidth() / 0x280, 1, 0);
+    // DESVIACION: arte propio, el botón "+100" y, sin puntos, los dos apagados
+    // en vez de ocultos (StatPointButtons).
+    const int availPts = (int)*(unsigned short*)(CA + 84);
+    auto draw_plus_button = [&](int row) {
+        StatPointButtons::Draw(iPosX, iPosY, row, availPts);
     };
 
     // ── Strength row + Damage range ─────────────────────────────────────────
     gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_BOLD));
-    draw_plus_button(0, 0);  // Strength = slot 0
+    draw_plus_button(0);  // Strength = slot 0
     sprintf(Buffer, GlobalText[202], (unsigned)*(unsigned short*)(CA + 20));
     m_dwBackColor = 0;
     m_dwTextColor = 0xFF66CCDFu;   // -9977889
@@ -1055,7 +1009,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
 
     // ── Agility row + Defense + Defense Rate ────────────────────────────────
     gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_BOLD));
-    draw_plus_button(1, 1);  // Agility = slot 1
+    draw_plus_button(1);  // Agility = slot 1
     sprintf(Buffer, GlobalText[205], (unsigned)*(unsigned short*)(CA + 22));
     m_dwBackColor = 0;
     m_dwTextColor = 0xFF67BFDFu;
@@ -1135,7 +1089,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
 
     // ── Vitality row + HP ───────────────────────────────────────────────────
     gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_BOLD));
-    draw_plus_button(2, 2);  // Vitality = slot 2
+    draw_plus_button(2);  // Vitality = slot 2
     sprintf(Buffer, GlobalText[210], (unsigned)*(unsigned short*)(CA + 24));
     m_dwBackColor = 0;
     m_dwTextColor = 0xFF67BFDFu;
@@ -1160,7 +1114,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
 
     // ── Energy row + Mana ───────────────────────────────────────────────────
     gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_BOLD));
-    draw_plus_button(3, 3);  // Energy = slot 3
+    draw_plus_button(3);  // Energy = slot 3
     sprintf(Buffer, GlobalText[212], (unsigned)*(unsigned short*)(CA + 26));
     m_dwBackColor = 0;
     m_dwTextColor = 0xFF67BFDFu;

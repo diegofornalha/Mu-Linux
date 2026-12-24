@@ -367,10 +367,11 @@ void __cdecl CharacterInfo_HitTest(void) {
     // Gate `*(short*)(CharacterAttribute + 0x54) != 0` = LevelUpPoint, fiel.
     if (*(short *)((BYTE*)CharacterAttribute + 0x54) != 0) {
         while (iRowAccum < 240) {
-            int rowY = iRowAccum + (int)CharacterInfoStartY + 115;
-            if (iX >= (int)(CharacterInfoStartX + 125) &&
-                iX <  (int)(CharacterInfoStartX + 149) &&
-                iY >= rowY && iY < rowY + 24 &&
+            // DESVIACION: la posición sale de StatPointButtons.h (IDA: x 125 a 149).
+            int rowY = iRowAccum + (int)CharacterInfoStartY + StatPointButtons::FirstRowY;
+            const int plusX = (int)CharacterInfoStartX + StatPointButtons::PlusX;
+            if (iX >= plusX && iX < plusX + StatPointButtons::PlusWidth &&
+                iY >= rowY && iY < rowY + StatPointButtons::Height &&
                 IsClickPushed()) {
 
                 MouseLButtonPush = '\0';
@@ -385,7 +386,7 @@ void __cdecl CharacterInfo_HitTest(void) {
             // DESVIACION: botón "+100" al lado del [+].
             const int bulkX = (int)CharacterInfoStartX + StatPointButtons::BulkX;
             if (iX >= bulkX && iX < bulkX + StatPointButtons::BulkWidth &&
-                iY >= rowY && iY < rowY + StatPointButtons::BulkHeight &&
+                iY >= rowY && iY < rowY + StatPointButtons::Height &&
                 IsClickPushed()) {
 
                 MouseLButtonPush = '\0';

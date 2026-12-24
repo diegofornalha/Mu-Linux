@@ -404,6 +404,7 @@ set(MU_SOURCES
     src/ui/MiniMap.cpp
     src/render/Camera3D.cpp
     src/ui/OptionsMenu.cpp
+    src/ui/StatPointButtons.cpp
     src/ui/MoveList.cpp
     src/ui/Chat_InputTick.cpp
     src/ui/Chat_Send.cpp
@@ -539,6 +540,7 @@ set(MU_HEADERS
     src/ui/MiniMap.h
     src/render/Camera3D.h
     src/ui/OptionsMenu.h
+    src/ui/StatPointButtons.h
     src/ui/MoveList.h
     src/audio/SoundManager.h
     src/game/core/MapManager.h
