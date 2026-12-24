@@ -204,7 +204,8 @@ const char* const English[] = {
     "Someone has no room for the other's bet",
     "Duel request sent",
     "Leave",
-    "Duel Arena"
+    "Duel Arena",
+    "Change server"
 };
 constexpr size_t Count = (size_t)ClientTextId::Count;
 static_assert(sizeof(English) / sizeof(English[0]) == Count, "Faltan textos en inglés");
@@ -221,6 +222,7 @@ const char* MenuFallback(ClientTextId id, int language)
         { ClientTextId::AccRegister, "Registrar", "Registrar" },
         { ClientTextId::AccLostPassword, "Olvidé la clave", "Esqueci a senha" },
         { ClientTextId::AccChangePassword, "Cambiar clave", "Mudar senha" },
+        { ClientTextId::AccServerList, "Cambiar server", "Trocar servidor" },
         { ClientTextId::AccNewAccount, "Cuenta nueva", "Conta nova" },
         { ClientTextId::AccAccount, "Cuenta", "Conta" },
         { ClientTextId::AccPassword, "Contraseña", "Senha" },

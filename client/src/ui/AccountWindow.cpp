@@ -62,10 +62,10 @@ constexpr Ui::Rect LoginButton[LoginButtons] = {
     { PanelX + 129, 118, 70, 19 },     // cambiar la contraseña
     { PanelX + 91, 141, 70, 19 },      // volver a la lista de servers
 };
-constexpr ClientTextId LoginButtonText[3] = {
-    ClientTextId::AccRegister, ClientTextId::AccLostPassword, ClientTextId::AccChangePassword
+// El de la lista no usa GlobalText 382: "Selecionar servidor" no entra en 70.
+constexpr ClientTextId LoginButtonText[LoginButtons] = {
+    ClientTextId::AccRegister, ClientTextId::AccLostPassword, ClientTextId::AccChangePassword, ClientTextId::AccServerList
 };
-constexpr int ServerListText = 382;    // GlobalText: "Elegir servidor"
 constexpr int HoverTexture = 0xD;      // el resaltado del botón de entrar
 
 Mode s_Mode = Mode::Closed;
@@ -607,7 +607,7 @@ void RenderLoginButtons(int dialogY)
         if (hover)
             GL_DrawTexture(HoverTexture, (float)r.x, (float)r.y, 70.0f, 19.0f, 0.0f, 0.0f, 0.546875f, 0.59375f, 1, 1);
         m_dwTextColor = hover ? 0xFF00FFFFu : 0xFFD2E6FFu;
-        Centered(r.x, r.y + 5, i < 3 ? Text(LoginButtonText[i]) : GlobalText[ServerListText], r.width);
+        Centered(r.x, r.y + 5, Text(LoginButtonText[i]), r.width);
     }
     m_dwTextColor = color;
 }
