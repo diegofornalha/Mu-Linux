@@ -1175,7 +1175,29 @@ document.getElementById('play').addEventListener('click', () => {
     const run = M.callMain(M.arguments);
     if (run && run.catch) run.catch(failed);
   } catch (e) { failed(e); }
+  watchFrames();
 });
+
+// ── Cuadros por segundo ─────────────────────────────────────────────────────
+// El juego cuenta sus cuadros en Module.muFrames (WebPage.cpp) y acá se saca el
+// promedio de cada segundo.  Con ?fps=1 se ve en una esquina.
+function watchFrames() {
+  let box = null, frames = 0, since = performance.now();
+  if (new URLSearchParams(location.search).has('fps')) {
+    box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:8px;top:8px;z-index:6;padding:3px 8px;border-radius:4px;' +
+      'font:600 13px/1.4 system-ui,sans-serif;color:#e8d8a8;background:rgba(0,0,0,.6);pointer-events:none';
+    document.body.appendChild(box);
+  }
+  setInterval(() => {
+    const now = performance.now(), total = Module.muFrames || 0;
+    const fps = (total - frames) * 1000 / (now - since);
+    frames = total; since = now;
+    // Con la pestaña oculta el navegador casi no da cuadros: no dice nada.
+    if (document.hidden) return;
+    if (box) box.textContent = Math.round(fps) + ' FPS';
+  }, 1000);
+}
 </script>
 <!-- {{{ SCRIPT }}} : se carga abajo, según lo que soporte el navegador -->
 <script>

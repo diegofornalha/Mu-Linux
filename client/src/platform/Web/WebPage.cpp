@@ -61,6 +61,8 @@ EM_ASYNC_JS(void, mu_wait_frame, (double minMs), {
     do { await wait(); } while (minMs > 0 && !document.hidden && performance.now() < (Module.muNextFrame || 0) - 2);
     const now = performance.now(), next = (Module.muNextFrame || 0) + minMs;
     Module.muNextFrame = next < now ? now + minMs : next;
+    // Los cuenta la página (shell.html, cuadros por segundo).
+    Module.muFrames = (Module.muFrames || 0) + 1;
 });
 EM_JS(int, mu_page_touch, (), {
     return (Module.arguments || []).indexOf('--mobile') >= 0 ? 1 : 0;
