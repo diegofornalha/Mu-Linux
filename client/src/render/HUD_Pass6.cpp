@@ -1035,57 +1035,74 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
     } else {
         sprintf(Buffer, GlobalText[209], *(unsigned short*)(CA + 78));
     }
+
+    // DESVIACION (Fase 5): lo que suman los buffs activos, en otro color, debajo
+    // de la línea que mejoran.  Sale sólo mientras el buff dura.
+    char buffText[128] = {};
+    const int buffDefense = gBuffBar.TotalBonus(2);
+    const int buffReduction = gBuffBar.TotalBonus(4);
+    if (buffDefense) Platform::TextFormatSecure(buffText, gClientText.Get(ClientTextId::BuffDefense), buffDefense);
+    if (buffReduction) {
+        char part[64];
+        Platform::TextFormatSecure(part, gClientText.Get(ClientTextId::BuffDamageReduction), buffReduction);
+        if (buffText[0]) Platform::TextConcatSecure(buffText, sizeof(buffText), ", ");
+        Platform::TextConcatSecure(buffText, sizeof(buffText), part);
+    }
+    // DESVIACION 0.97.51: lo que suma el set completo puesto (F3:D5), en dorado
+    // y antes de los buffs.
+    char setText[96] = {};
+    int setRate = 0, setDefense = 0;
+    if (Skins::GetSetBonus(setRate, setDefense)) {
+        Platform::TextFormatSecure(setText, gClientText.Get(ClientTextId::ArmorSetBonusRate), setRate);
+        if (setDefense) {
+            char part[48];
+            Platform::TextFormatSecure(part, gClientText.Get(ClientTextId::ArmorSetBonusDefense), setDefense);
+            Platform::TextConcatSecure(setText, sizeof(setText), ", ");
+            Platform::TextConcatSecure(setText, sizeof(setText), part);
+        }
+    }
+
+    // Set y buffs comparten la línea si entran; si no, y la letra es lo bastante
+    // baja para cuatro líneas, cada uno va en la suya.  Las líneas se juntan lo
+    // justo para no pisar la caja de Vitalidad, que empieza en +235.
+    auto measure = [](const char* text) {
+        SIZE size{};
+        gFont.MeasureText(gFont.GetTextDC(), text, (int)strlen(text), &size);
+        const float rateX = gWindow.GetScreenRateX(), rateY = gWindow.GetScreenRateY();
+        if (rateX > 0.0f) size.cx = (LONG)((float)size.cx / rateX);
+        if (rateY > 0.0f) size.cy = (LONG)((float)size.cy / rateY);
+        return size;
+    };
+    static constexpr int kLineY[3][4] = { { 200, 215 }, { 200, 212, 224, 224 }, { 197, 206, 216, 225 } };
+    const int* lineY = kLineY[(setText[0] || buffText[0]) ? 1 : 0];
+    if (setText[0] && buffText[0]) {
+        const SIZE set = measure(setText), buff = measure(buffText);
+        if (set.cx + 4 + buff.cx > 130 && set.cy <= 10) lineY = kLineY[2];
+        else Platform::TextConcatSecure(setText, sizeof(setText), ";");
+    }
+
     m_dwBackColor = 0x80000000u;
     m_dwTextColor = 0xFFFFFFFFu;
-    RenderText(iPosX + 24, iPosY + 200, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+    RenderText(iPosX + 24, iPosY + lineY[0], Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
 
     // Defense rate (different field per class)
     unsigned short defRate = *(unsigned short*)(CA + 56);
     if ((CA[11] & 7) == 0) defRate = *(unsigned short*)(CA + 68);
     sprintf(Buffer, GlobalText[64], defRate);
-    RenderText(iPosX + 24, iPosY + 215, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+    RenderText(iPosX + 24, iPosY + lineY[1], Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
 
-    // DESVIACION (Fase 5): lo que suman los buffs activos, en otro color, debajo
-    // de la línea que mejoran.  Sale sólo mientras el buff dura.
-    {
-        const int defense = gBuffBar.TotalBonus(2);
-        const int reduction = gBuffBar.TotalBonus(4);
-        Buffer[0] = 0;
-        if (defense) Platform::TextFormatSecure(Buffer, gClientText.Get(ClientTextId::BuffDefense), defense);
-        if (reduction) {
-            char part[64];
-            Platform::TextFormatSecure(part, gClientText.Get(ClientTextId::BuffDamageReduction), reduction);
-            if (Buffer[0]) Platform::TextConcatSecure(Buffer, sizeof(Buffer), ", ");
-            Platform::TextConcatSecure(Buffer, sizeof(Buffer), part);
-        }
-        // DESVIACION 0.97.51: lo que suma el set completo puesto (F3:D5), en
-        // dorado y antes de los buffs, en la misma línea.
-        int x = iPosX + 24;
-        int setRate = 0, setDefense = 0;
-        if (Skins::GetSetBonus(setRate, setDefense)) {
-            char set[96];
-            Platform::TextFormatSecure(set, gClientText.Get(ClientTextId::ArmorSetBonusRate), setRate);
-            if (setDefense) {
-                char part[48];
-                Platform::TextFormatSecure(part, gClientText.Get(ClientTextId::ArmorSetBonusDefense), setDefense);
-                Platform::TextConcatSecure(set, sizeof(set), ", ");
-                Platform::TextConcatSecure(set, sizeof(set), part);
-            }
-            if (Buffer[0]) Platform::TextConcatSecure(set, sizeof(set), ";");
-            SIZE size{};
-            gFont.MeasureText(gFont.GetTextDC(), set, (int)strlen(set), &size);
-            const float rate = gWindow.GetScreenRateX();
-            const int width = (rate > 0.0f) ? (int)((float)size.cx / rate) : size.cx;
-            m_dwTextColor = kSetBonusColor;
-            RenderText(x, iPosY + 228, set, width * (int)gWindow.GetWidth() / 0x280, 0, 0);
-            x += width + 4;
-        }
-        if (Buffer[0]) {
-            m_dwTextColor = kBuffBonusColor;
-            RenderText(x, iPosY + 228, Buffer, (iPosX + 154 - x) * (int)gWindow.GetWidth() / 0x280, 0, 0);
-        }
-        m_dwTextColor = 0xFFFFFFFFu;
+    int bonusX = iPosX + 24;
+    if (setText[0]) {
+        const int width = measure(setText).cx;
+        m_dwTextColor = kSetBonusColor;
+        RenderText(bonusX, iPosY + lineY[2], setText, width * (int)gWindow.GetWidth() / 0x280, 0, 0);
+        if (lineY[3] == lineY[2]) bonusX += width + 4;
     }
+    if (buffText[0]) {
+        m_dwTextColor = kBuffBonusColor;
+        RenderText(bonusX, iPosY + lineY[3], buffText, (iPosX + 154 - bonusX) * (int)gWindow.GetWidth() / 0x280, 0, 0);
+    }
+    m_dwTextColor = 0xFFFFFFFFu;
 
     // ── Vitality row + HP ───────────────────────────────────────────────────
     gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_BOLD));
