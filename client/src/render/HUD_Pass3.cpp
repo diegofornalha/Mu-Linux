@@ -621,6 +621,11 @@ void __cdecl RenderBoolean(int x, int y, intptr_t c)
 #endif
     int fontHeight = gFont.GetHeight();
 
+#ifdef MU_SDL_FONTS
+    // Nadie lee esa superficie, y limpiar más filas de las 32 que tiene
+    // escribiría encima de lo que siga en memoria.
+    auto ClearFontRows = [](int) {};
+#else
     auto ClearFontRows = [&](int rows) {
         if (rows <= 0 || !ppvBits) return;
         int rowBytes = 3 * TextSize.cx;
@@ -631,6 +636,7 @@ void __cdecl RenderBoolean(int x, int y, intptr_t c)
             row += 1536;
         }
     };
+#endif
     ClearFontRows(fontHeight);
 
     // Constantes de IDA RenderBoolean L180-195.
