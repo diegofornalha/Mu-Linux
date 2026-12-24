@@ -315,6 +315,7 @@ set(MU_SOURCES
     src/game/combat/Combat_AttackStage.cpp
     src/game/combat/Combat_Projectiles.cpp
     src/game/combat/Combat_Targeting.cpp
+    src/game/combat/SkillToggle.cpp
     src/game/combat/Skills.cpp
     src/game/combat/Skills_WizardElf.cpp
     src/game/core/Game_CharSelectTick.cpp

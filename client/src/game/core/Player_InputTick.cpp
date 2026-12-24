@@ -10,6 +10,7 @@
 #include "render/Camera3D.h"
 #include "ui/MiniMap.h"
 #include "game/core/AutoWalk.h"
+#include "game/combat/SkillToggle.h"
 #include "ui/EventTimer.h"
 #include "ui/MoveList.h"
 #include "globals.h"
@@ -1075,6 +1076,7 @@ void __cdecl Player_ProcessInput(void)
                     SelectedItem = -1;
                     SelectedOperate = -1;
                     Attacking = -1;
+                    SkillToggle::TurnOff();
                     DAT_00559c70 = -1;
                     DAT_00559ce8 = -1;
                     // Clear hero action queue (+0x2ED) so secondary tick
@@ -1115,6 +1117,11 @@ void __cdecl Player_ProcessInput(void)
         // dispara again hasta el next DOWN.
         // HELD es continuous — refleja el real-time mouse button state.
         // POP es UP-edge — set en UP no-drag, consumed por dialog buttons etc.
+        // DESVIACION: el click al piso que esperaba al skill (SkillToggle.h).
+        if (SkillToggle::RetryClick()) {
+            MouseLButtonPush = 1;
+            MouseLButtonPop = 1;
+        }
         bool bMousePush    = (MouseLButtonPush == 1);   // DOWN pulse this tick
         bool bClickHeld    = (MouseLButton != 0);   // real-time held state
         bool bClickLatched = (MouseLButtonPop == 1);   // UP no-drag latch
@@ -1307,10 +1314,13 @@ void __cdecl Player_ProcessInput(void)
                 // (Hustle, Provocation, Look around, Cheers, Rush, Dance) tambien
                 // quedan exceptuados: son gestos, no ataques, y el jugador tiene
                 // que poder cancelarlos caminando como a los de 93..124.
-                if ((act < 0x4C || act > 0x50) && (act < 68 || act > 73))
+                if ((act < 0x4C || act > 0x50) && (act < 68 || act > 73)) {
+                    if (bHoverActive) SkillToggle::HoldClick();
                     goto end_tick_inc;                 // IDA: goto LABEL_390
+                }
             }
         }
+        SkillToggle::ClickDone();
 
         // IDA 0x004ACEF0 LABEL_190 (raw L716-718):
         //     LABEL_190: v86 = *(_BYTE *)(v34 + 846);   // SafeZone

@@ -33,6 +33,7 @@
 #include "render/Gfx.h"
 #include "platform/Text.h"
 #include "game/core/HeroVitals.h"
+#include "game/combat/SkillToggle.h"
 #include "globals.h"
 #include "structs.h"
 #include "functions.h"
@@ -387,6 +388,18 @@ void __cdecl Render_HudPass_4BD650_(void)
         }
         if (!hoveredSkill && (int)DAT_0055a3e4 >= 0 && (int)DAT_0055a3e4 < 20) {
             DAT_0055a3e4 = 0xFFFFFFFF;
+        }
+        // DESVIACION: skill encendido con un click (SkillToggle.h).
+        if (SkillToggle::IsActive()) {
+            const DWORD textColor = m_dwTextColor, backColor = m_dwBackColor;
+            gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_BOLD));
+            EnableAlphaTest(true);
+            m_dwBackColor = 0xC0000000u;
+            m_dwTextColor = 0xFF50FF50u;
+            RenderText(304, 432, "AUTO", 32 * (int)gWindow.GetWidth() / 0x280, 1, 0);
+            m_dwTextColor = textColor;
+            m_dwBackColor = backColor;
+            gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_NORMAL));
         }
     }
 

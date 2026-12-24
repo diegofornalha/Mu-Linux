@@ -18,6 +18,7 @@
 extern "C" void Chat_SendChatLine(const char* text);
 #include "ui/ChatHistory.h"
 #include "ui/AccountWindow.h"
+#include "game/combat/SkillToggle.h"
 void ChatListBox_AddWheel(int notches);
 
 // Chat_TryAssignMacro -- "/1 texto" guarda una macro en la tecla 1.
@@ -116,6 +117,7 @@ void Input_OnEvent(const Platform::InputEvent& event)
         // 004149D0 WndProc: MouseRButtonPop = 0; if (!MouseRButton)
         // MouseRButtonPush = 1; MouseRButton = 1.  Attack (0049CBF0)
     // consume esos dos flags para arrancar y sostener el casteo de un skill.
+        if (!SkillToggle::OnRightDown()) break;   // DESVIACION: ver SkillToggle.h
         if (MouseRButton == 0) {
             MouseRButtonPush = 1;                // MouseRButtonPush
         }
@@ -125,6 +127,7 @@ void Input_OnEvent(const Platform::InputEvent& event)
     case Platform::InputEventType::RightUp:     // 0x205
         // El original limpia Push y suelta MouseRButton (también setea el flag
         // Pop aparte, que hoy ningún camino de gameplay compilado lee).
+        SkillToggle::OnRightUp();
         MouseRButtonPush = 0;
         MouseRButton = 0;
         break;

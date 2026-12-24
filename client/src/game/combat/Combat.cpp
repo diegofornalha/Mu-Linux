@@ -422,6 +422,7 @@
 #include "assets/data/ContentCatalog.h"
 #include "game/item/Item_Equip.h"
 #include "game/combat/Combat.h"
+#include "game/combat/SkillToggle.h"
 #include "scenes/WorldObject_Behavior.h"
 #include "net/Net.h"
 #include "globals.h"
@@ -839,6 +840,42 @@ static bool Attack_OutOfRange97k(const char* entity, int range)
     return (dx * dx + dy * dy) > (maxDistance * maxDistance);
 }
 
+// CheckTarget, con la mira al alcance cuando el skill está encendido.
+//
+// DESVIACION: con el skill encendido (SkillToggle.h) el cursor queda en
+// cualquier parte de la pantalla, y más allá del alcance o detrás de una pared
+// los de área no salían.  Se lanzan igual hacia ese lado: la mira se acerca al
+// héroe hasta el primer punto alcanzable.  Sobre una ventana se conserva la
+// última dirección.
+static bool Attack_CheckTarget97k(char* entity, int iType)
+{
+    CHARACTER* const c = AsCharacter(entity);
+    if (!SkillToggle::FollowsCursor())
+        return CheckTarget(c);
+    if (!MouseOnWindow)
+        CheckTarget(c);
+
+    const int range = Combat_GetSkillRange97k(iType);
+    const float heroX = c->Object.Position[0], heroY = c->Object.Position[1];
+    const float dx = c->TargetPosition[0] - heroX, dy = c->TargetPosition[1] - heroY;
+    const float distance = sqrtf(dx * dx + dy * dy);
+    float reach = distance;
+    if (range > 0 && reach > range * 100.0f) reach = range * 100.0f;
+    for (;; reach -= 50.0f) {
+        const bool last = reach <= 1.0f;                      // la casilla del héroe
+        if (distance > 1.0f) {
+            const float scale = (last ? 1.0f : reach) / distance;
+            c->TargetPosition[0] = heroX + dx * scale;
+            c->TargetPosition[1] = heroY + dy * scale;
+        }
+        TargetX = (DWORD)(int)(c->TargetPosition[0] * 0.01f);
+        TargetY = (DWORD)(int)(c->TargetPosition[1] * 0.01f);
+        if (last || ((range == 0 || !Attack_OutOfRange97k(entity, range))
+                     && Path_IsLineClear(c->PositionX, c->PositionY, (int)TargetX, (int)TargetY)))
+            return true;
+    }
+}
+
 // IDA L1507-1749 (y los clones identicos de los cases 41/42/48/55/56 y del
 // bloque DW/MG en L5954-6196): sin mana suficiente, intenta gastar un scroll del
 // inventario y SIEMPRE aborta el skill.
@@ -1014,7 +1051,7 @@ static Attack_Flow97k Attack_ElfBranch97k(char* entity, int iType)
     if (piSkillMana > (int)*(unsigned short*)(attr + 36))     // IDA L1753
         return AF_RETURN;                                     // IDA LABEL_146
 
-    CheckTarget(AsCharacter(entity));               // IDA L1778 (retorno ignorado)
+    Attack_CheckTarget97k(entity, iType);           // IDA L1778 (retorno ignorado)
 
     // DESVIACION (Mu-Linux): 37..40 son las invocaciones del orbe +7..+10; el
     // original llega hasta 36.
@@ -1269,7 +1306,9 @@ static void Attack_Label1158_97k(char* entity, int iType, bool hasTarget)
         Attack_Label1585_97k(entity, iType, hasTarget);       // IDA LABEL_1584 -> LABEL_1585
         return;
     }
-    if (SelectedCharacter != -1 && CheckAttack()) {          // IDA L7938-7940
+    // Con el skill encendido la mira ya está puesta y no va sobre el objetivo.
+    if (SelectedCharacter != -1 && !SkillToggle::FollowsCursor()
+        && CheckAttack()) {                                   // IDA L7938-7940
         Combat_UseWizardSkill((intptr_t)entity,
                               (intptr_t)entity);      // IDA L7943: sub_4889D0
     }
@@ -1454,7 +1493,7 @@ static void Attack_WizardBranch97k(char* entity)
         return;
 
     // IDA L6246: `HIBYTE(v1025) = CheckTarget(c)` — CheckTarget devuelve bool.
-    const bool hasTarget = (CheckTarget(AsCharacter(entity)) != 0);
+    const bool hasTarget = Attack_CheckTarget97k(entity, iType);
 
     switch (iType) {                                          // IDA L6247
     case 10:                                                  // IDA L6249 — Hell Fire
@@ -1510,6 +1549,11 @@ void __cdecl Combat_DispatchHeroSkillAttack(void *entity_v /* IDA: c */)
             MouseRButtonPush = 0;
             bSuccess = true;
         }
+        // DESVIACION: skill encendido con un click (SkillToggle.h).
+        if (SkillToggle::IsActive()) {
+            if (SkillToggle::IsWaiting()) return;
+            bSuccess = true;
+        }
         // 0049CBF0: la continuación automática sólo vale para el
         // Attacking==2 state.  Omitting that state turns any stale selected
         // entidad en un casteo perpetuo después de soltar el botón derecho.
@@ -1531,6 +1575,7 @@ void __cdecl Combat_DispatchHeroSkillAttack(void *entity_v /* IDA: c */)
         if (g_RightButtonPressSeconds_Attack >= 3600.0f) {
             MouseRButtonPush = 0;
             MouseRButton = 0;
+            SkillToggle::TurnOff();
             return;
         }
     }
@@ -1583,7 +1628,8 @@ void __cdecl Combat_DispatchHeroSkillAttack(void *entity_v /* IDA: c */)
     // de UI, no se ataca. `MouseOnWindow` lo puebla `MouseOnWindow_Update` en
     // Player_InputTick.cpp (y el widget de chat le pasa su latch
     // `g_ChatLB_MouseOnWindow`).
-    if (MouseOnWindow) return;             // IDA L1330: MouseOnWindow (0x07D78094)
+    if (MouseOnWindow && !SkillToggle::FollowsCursor())
+        return;                            // IDA L1330: MouseOnWindow (0x07D78094)
 
     // 8b) Gate por estado de animacion (IDA Attack L1335-1345).  `c+261` es el
     // action-state; el heroe (entity_type 390) solo puede atacar desde los
@@ -1609,7 +1655,7 @@ void __cdecl Combat_DispatchHeroSkillAttack(void *entity_v /* IDA: c */)
     // IDA L1346-1484 — bucle de manos equipadas, comun a las clases != 0.
     // ══════════════════════════════════════════════════════════════════════════
     if ((*(char *)&AsCharacter(entity)->Class & 7) != 0) {
-        CheckTarget(AsCharacter(entity));            // IDA L1348
+        Attack_CheckTarget97k(entity, iType);        // IDA L1348
         const int heroGridY = AsCharacter(entity)->PositionY;           // IDA: v18
         const int heroGridX = AsCharacter(entity)->PositionX;           // IDA: v19
         // IDA L1355: CheckWall(v19, v18, TargetX, TargetY) — 0x004830B0, que en

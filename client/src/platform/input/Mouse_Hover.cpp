@@ -43,6 +43,7 @@
 #include "render/WaterProfiles.h"
 #include "platform/ITimer.h"
 #include "platform/IInput.h"
+#include "game/combat/SkillToggle.h"
 #include "game/core/MapManager.h"
 #include "game/core/MapNumber.h"
 #include "globals.h"
@@ -99,6 +100,7 @@ void Mouse_UpdateHoverTargets(void)
         if (Attacking == -1 ||
             MouseLButton != '\0' || MouseLButtonPush != 0 ||
             MouseRButton != '\0' || MouseRButtonPush != '\0' ||
+            SkillToggle::FollowsCursor() ||
             *(char *)&((CHARACTER*)(uintptr_t)(Hero))->Dead != '\0')
         {
             SelectedCharacter = -1;
