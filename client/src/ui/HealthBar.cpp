@@ -85,7 +85,7 @@ const Proto::PMSG_HEALTH_BAR* CHealthBar::FindEntity(const BYTE* entity) const
 
 namespace {
 struct HealthBarLayout {
-    static constexpr int Width = 70, Height = 6, LabelOffset = 8;
+    static constexpr int Width = 70, Height = 6, LabelOffset = 10;   // el alto de la letra
     static constexpr float WorldOffset = 100.0f;
     static constexpr int TargetX = 220, TargetY = 10, TargetWidth = 200, TargetHeight = 12;
 };

@@ -17,8 +17,10 @@ COptionsMenu gOptionsMenu;
 
 namespace {
 // DLL OptionsMenu.cpp: cajas de 120x22 centradas, separadas 7, desde y=60.
+// DESVIACION: 200 de ancho. Las opciones propias tienen textos más largos que las
+// del DLL y no entraban en la caja, o quedaban debajo de las flechas.
 struct OptionsLayout {
-    static constexpr int X = Ui::Menu.Origin(0), Y = 60, Width = 120, Height = 22, Gap = 7;
+    static constexpr int Width = 200, X = (640 - Width) / 2, Y = 60, Height = 22, Gap = 7;
     static constexpr int Step = Height + Gap;
     static constexpr int BarLabelWidth = Width / 3;           // "Sonido:"
     static constexpr int BarX = X + BarLabelWidth;

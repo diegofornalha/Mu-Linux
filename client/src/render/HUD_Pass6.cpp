@@ -1064,7 +1064,8 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
 
     // Set y buffs comparten la línea si entran; si no, y la letra es lo bastante
     // baja para cuatro líneas, cada uno va en la suya.  Las líneas se juntan lo
-    // justo para no pisar la caja de Vitalidad, que empieza en +235.
+    // justo para entrar entre los botones de Agilidad (hasta +199) y los de
+    // Vitalidad (desde +235).
     auto measure = [](const char* text) {
         SIZE size{};
         gFont.MeasureText(gFont.GetTextDC(), text, (int)strlen(text), &size);
@@ -1073,7 +1074,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
         if (rateY > 0.0f) size.cy = (LONG)((float)size.cy / rateY);
         return size;
     };
-    static constexpr int kLineY[3][4] = { { 200, 215 }, { 200, 212, 224, 224 }, { 197, 206, 216, 225 } };
+    static constexpr int kLineY[3][4] = { { 200, 215 }, { 200, 212, 224, 224 }, { 198, 207, 216, 225 } };
     const int* lineY = kLineY[(setText[0] || buffText[0]) ? 1 : 0];
     if (setText[0] && buffText[0]) {
         const SIZE set = measure(setText), buff = measure(buffText);
