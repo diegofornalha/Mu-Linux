@@ -23,10 +23,13 @@
   /* Página de apertura: la ilustración llena la pantalla y encima van el logo,
      Jogar y la calidad, mientras el juego y los datos bajan de fondo. */
   @font-face { font-family: Cinzel; src: url(img/cinzel.woff2) format("woff2"); font-weight: 400 900; font-display: swap; }
-  #menu { position: fixed; inset: 0; z-index: 3; display: none; overflow: auto; overscroll-behavior: contain;
+  #menu { --arte: url(img/fundo.webp);
+          position: fixed; inset: 0; z-index: 3; display: none; overflow: auto; overscroll-behavior: contain;
           color: #dce4f6; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color-scheme: dark;
           background: linear-gradient(rgba(6,14,40,0) 30%, rgba(6,14,40,.86) 62%, #060e28),
-                      #060e28 url(img/fundo.webp) center top / cover no-repeat; }
+                      #060e28 var(--arte) center top / cover no-repeat; }
+  /* Pantalla grande o Retina: la misma ilustración al doble de resolución. */
+  @media (min-width: 1700px), (min-width: 900px) and (min-resolution: 1.5dppx) { #menu { --arte: url(img/fundo-2x.webp); } }
   body.menu #menu { display: block; }
   #menu .panel { box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
                  width: min(880px, 100%); min-height: 100%; margin: 0 auto; padding: 24px 20px max(24px, 5vh); }
