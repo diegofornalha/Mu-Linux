@@ -1350,6 +1350,8 @@ void __cdecl Inventory_DropDispatch(void)
                     (pickLevel > 4 && pickType < ITEM_WING_ELF) ||
                     ((sellExcByte & 0x3F) != 0);
 
+                // Este server vende directo, sin el cartel de confirmación.
+                needConfirm = false;
                 if (needConfirm) {
                     DAT_07eaa13c = 1;
                     DAT_00559f5e = (char)0xFF;   // = -1, "waiting for response"
