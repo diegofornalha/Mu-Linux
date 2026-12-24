@@ -774,20 +774,31 @@ void Write(WGPUTexture texture, int x, int y, int width, int height, const std::
 
 // Niveles de mipmap de una imagen RGBA completa (promedio de 2x2), como
 // glGenerateMipmap. WebGPU no los genera solo.
+// DESVIACION: el color se pesa por su alfa. En un tercio de las texturas
+// recortadas (pelo, alas, hojas, rejas) lo transparente está pintado de negro, y
+// de lejos ese negro se metía en el borde. Un bloque del todo transparente
+// conserva su color: los aditivos no miran el alfa.
 void WriteMipmaps(WGPUTexture texture, int width, int height, std::vector<uint8_t> rgba) {
     const uint32_t levels = MipLevels(width, height);
     for (uint32_t level = 1; level < levels; ++level) {
         const int w = std::max(1, width / 2), h = std::max(1, height / 2);
         std::vector<uint8_t> next(size_t(w) * h * 4);
-        for (int y = 0; y < h; ++y)
-            for (int x = 0; x < w; ++x)
-                for (int c = 0; c < 4; ++c) {
-                    const int x0 = std::min(x * 2, width - 1), x1 = std::min(x * 2 + 1, width - 1);
-                    const int y0 = std::min(y * 2, height - 1), y1 = std::min(y * 2 + 1, height - 1);
-                    const int sum = rgba[(size_t(y0) * width + x0) * 4 + c] + rgba[(size_t(y0) * width + x1) * 4 + c] +
-                                    rgba[(size_t(y1) * width + x0) * 4 + c] + rgba[(size_t(y1) * width + x1) * 4 + c];
-                    next[(size_t(y) * w + x) * 4 + c] = uint8_t((sum + 2) / 4);
-                }
+        for (int y = 0; y < h; ++y) {
+            const uint8_t* row0 = &rgba[size_t(std::min(y * 2, height - 1)) * width * 4];
+            const uint8_t* row1 = &rgba[size_t(std::min(y * 2 + 1, height - 1)) * width * 4];
+            uint8_t* out = &next[size_t(y) * w * 4];
+            for (int x = 0; x < w; ++x, out += 4) {
+                const int x0 = std::min(x * 2, width - 1) * 4, x1 = std::min(x * 2 + 1, width - 1) * 4;
+                const uint8_t* const p[4] = { row0 + x0, row0 + x1, row1 + x0, row1 + x1 };
+                const int alpha = p[0][3] + p[1][3] + p[2][3] + p[3][3];
+                if (alpha == 0 || alpha == 4 * 255)
+                    for (int c = 0; c < 3; ++c) out[c] = uint8_t((p[0][c] + p[1][c] + p[2][c] + p[3][c] + 2) / 4);
+                else
+                    for (int c = 0; c < 3; ++c)
+                        out[c] = uint8_t((p[0][c] * p[0][3] + p[1][c] * p[1][3] + p[2][c] * p[2][3] + p[3][c] * p[3][3] + alpha / 2) / alpha);
+                out[3] = uint8_t((alpha + 2) / 4);
+            }
+        }
         Write(texture, 0, 0, w, h, next, level);
         rgba.swap(next); width = w; height = h;
     }
@@ -1380,9 +1391,10 @@ void ReleaseMeshes() {
 
 namespace {
 const char* const PostShader = R"WGSL(
-// amount = nitidez. Efectos de cámara: p0 = bajo el agua, tiempo, ondulación,
+// amount = nitidez; wide = cuánto del detalle de dos píxeles (0 a 1080p, 1 en
+// una Retina o un 4K). Efectos de cámara: p0 = bajo el agua, tiempo, ondulación,
 // aberración; p1 = tinte + viñeteado; p2 = rayos; viewport = la imagen 3D.
-struct Post { amount: f32, pad0: f32, pad1: f32, pad2: f32, p0: vec4f, p1: vec4f, p2: vec4f, viewport: vec4f };
+struct Post { amount: f32, wide: f32, pad1: f32, pad2: f32, p0: vec4f, p1: vec4f, p2: vec4f, viewport: vec4f };
 @group(0) @binding(0) var src: texture_2d<f32>;
 @group(0) @binding(1) var<uniform> post: Post;
 @group(0) @binding(2) var smp: sampler;
@@ -1404,9 +1416,18 @@ fn at(p: vec2i) -> vec3f {
     let amp = sqrt(clamp(min(mn, 2.0 - mx) / max(mx, vec3f(1e-5)), vec3f(0.0), vec3f(1.0)));
     // Realce del laplaciano, atenuado por amp en las zonas de mucho contraste.
     // Las diferencias muy chicas (ruido, transición entre mipmaps) se ignoran.
-    var l = 4.0 * e - b - d - f - h;
-    l = sign(l) * max(abs(l) - vec3f(0.06), vec3f(0.0));
-    return vec4f(clamp(e + post.amount * amp * l, vec3f(0.0), vec3f(1.0)), 1.0);
+    // Sólo la luminancia: por canal, el grano de las texturas salía con colores.
+    var l = lum(4.0 * e - b - d - f - h);
+    l = sign(l) * max(abs(l) - 0.05, 0.0) * mix(1.0, 0.7, post.wide);
+    if (post.wide > 0.0) {
+        // Con los píxeles tan chicos el detalle de uno solo no se llega a ver:
+        // se suma el de dos (el cuadro de 3x3 menos el anillo que lo rodea).
+        let ring = at(p + vec2i(2, 0)) + at(p + vec2i(-2, 0)) + at(p + vec2i(0, 2)) + at(p + vec2i(0, -2))
+                 + at(p + vec2i(2, 2)) + at(p + vec2i(-2, 2)) + at(p + vec2i(2, -2)) + at(p + vec2i(-2, -2));
+        let w = lum((a + b + c + d + e + f + g + h + i) / 9.0 - ring / 8.0);
+        l = l + sign(w) * max(abs(w) - 0.01, 0.0) * 1.5 * post.wide;
+    }
+    return vec4f(clamp(e + post.amount * lum(amp) * l, vec3f(0.0), vec3f(1.0)), 1.0);
 }
 fn lum(c: vec3f) -> f32 { return dot(c, vec3f(0.299, 0.587, 0.114)); }
 fn sampleAt(uv: vec2f) -> vec3f { return textureSampleLevel(src, smp, uv, 0.0).rgb; }
@@ -1667,8 +1688,9 @@ void EncodePost(WGPUCommandEncoder encoder, const Pass& pass, unsigned width, un
     const float h = std::min(float(v[3]) - (y - top), float(height) - y);
     if (w <= 0 || h <= 0 || !EnsurePost(width, height)) return;
     const float* fx = pass.fx;
+    const float wide = std::clamp(h / 1080.0f - 1.0f, 0.0f, 1.0f);   // ver fs_post
     const float uniform[PostUniformSize / 4] = {
-        pass.sharpen, 0, 0, 0,
+        pass.sharpen, wide, 0, 0,
         fx[0], fx[1], fx[2], fx[3],
         fx[4], fx[5], fx[6], fx[7],
         fx[8], 0, 0, 0,
