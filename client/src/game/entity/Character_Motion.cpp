@@ -1297,9 +1297,12 @@ void __cdecl MoveCharacter(intptr_t p1)
         // DESVIACION: un monstruo con modelo propio (CustomMonster.txt) vive en
         // un slot dinámico, fuera de 270..334; sin esta excepción se lo trataba
         // como decorado y al terminar la muerte volvía a reposo, así que el
-        // contador de Dead lo tiraba de nuevo varias veces.
+        // contador de Dead lo tiraba de nuevo varias veces.  Vale igual para el
+        // jugador transformado (anillo) en un modelo propio: además cortaba el
+        // paso al final de cada vuelta de la caminata.
         else if ((AsObject(o)->Type < 270 || AsObject(o)->Type >= 335)
-                 && !(AsObject(o)->Type >= MODEL_MAX_VANILLA && AsObject(o)->Kind == 2)) {
+                 && !(AsObject(o)->Type >= MODEL_MAX_VANILLA
+                      && (AsObject(o)->Kind == 2 || AsCharacter(c)->Change))) {
             // Non-player non-monster (NPCs, props)
             v48 = AsObject(o)->Type;
             if (v48 == 170 || v48 <= 337 || v48 > 339) {
@@ -1319,6 +1322,12 @@ void __cdecl MoveCharacter(intptr_t p1)
             BYTE act = AsObject(o)->CurrentAction;
             if (act == 1 || act == 5 || act == 3 || act == 4 || act == 8 || act == 9) {
                 SetAction(AsObject(o), 0);
+            }
+            // DESVIACION: el transformado con modelo propio muestra cada tanto su
+            // segunda pose de reposo; los modelos vanilla quedan como estaban.
+            else if (act == 0 && AsCharacter(c)->Change && AsObject(o)->Type >= MODEL_MAX_VANILLA
+                     && rand() % 6 == 0) {
+                SetAction(AsObject(o), 1);
             }
         }
     }
