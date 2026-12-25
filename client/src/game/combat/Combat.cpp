@@ -847,12 +847,12 @@ static bool Attack_OutOfRange97k(const char* entity, int range)
 // cualquier parte de la pantalla, y más allá del alcance o detrás de una pared
 // los de área no salían.  Se lanzan igual hacia ese lado: la mira se acerca al
 // héroe hasta el primer punto alcanzable.  Sobre una ventana se conserva la
-// última dirección.  En primera persona, igual: la mira da en el piso lejos, o en el
-// cielo, y ahí salen hacia adelante.
+// última dirección.  En primera persona, o girando la cámara con el mouse, igual: la
+// mira da en el piso lejos, o en el cielo, y ahí salen hacia adelante.
 static bool Attack_CheckTarget97k(char* entity, int iType)
 {
     CHARACTER* const c = AsCharacter(entity);
-    const bool eyes = FirstPerson::Showing() && SelectedCharacter == -1;
+    const bool eyes = (FirstPerson::Showing() || FirstPerson::Aiming()) && SelectedCharacter == -1;
     if (!SkillToggle::FollowsCursor() && !eyes)
         return CheckTarget(c);
     const bool found = !MouseOnWindow && CheckTarget(c);

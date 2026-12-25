@@ -128,16 +128,14 @@ void SetShadowCasting(bool enabled);
 // Marca los objetos del mapa: donde el agua se redibuja (Noria, Devias) los
 // aditivos, que no escriben profundidad, se dibujan encima de ella.
 void SetMapObjects(bool active);
-// DESVIACION: niebla por profundidad (opción). Con la opción activa la escena
-// se marca aunque no haya sombras. Atmosphere se fija por cuadro, antes de
-// EndShadowScene: mode 0 nada, 1 bruma de distancia, 2 bajo el agua (absorbe
-// primero el rojo); start = distancia desde la que empieza.
-void SetDepthFog(bool enabled);
-// La primera persona la lleva siempre: tapa el borde de lo dibujado.  Se fija por
-// cuadro.
-void ForceDepthFog(bool wanted);
+// DESVIACION: niebla por profundidad, cuando se ve el horizonte: tapa el borde de lo
+// dibujado. Con ella la escena se marca aunque no haya sombras. Se fija por cuadro, y
+// también Atmosphere, antes de EndShadowScene: mode 0 nada, 1 bruma de distancia, 2
+// bajo el agua (absorbe primero el rojo); start = distancia desde la que empieza;
+// empty = cuánto tapa (0..1) donde no se dibujó nada, si no hay cielo que lo tape.
+void SetDepthFog(bool wanted);
 bool DepthFog();
-void Atmosphere(int mode, const float color[3], float density, float start);
+void Atmosphere(int mode, const float color[3], float density, float start, float empty);
 // DESVIACION (prueba): mar con olas, Fresnel y brillo del sol sobre el plano
 // z = level, en una pasada que se aplica antes de lo que se dibuje después.
 // Sólo WebGPU; con GL o la opción apagada no hace nada. sun = posición en el
@@ -223,6 +221,7 @@ void Lighting(const SceneLight& light);
 struct SkyLook {
     float horizon[3], zenith[3], sunColor[3], sunDirection[3];
     float clouds, rain, time;
+    float weight;                // 0..1: cuánto tapa el fondo
 };
 void Sky(const SkyLook& sky);
 // Efectos sobre la imagen 3D, antes del PostProcess del cuadro.

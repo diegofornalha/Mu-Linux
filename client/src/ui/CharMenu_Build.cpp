@@ -49,7 +49,7 @@ static void HelpWindow_BuildTextList(int title, int firstLine, int endLine)
     // IDA recorre el bloque de GlobalText con un puntero de a 300 bytes hasta
     // GlobalText[endLine]; aca se indexa GlobalText[i] (la direccion absoluta del
     // binario, 0x7D34134, no existe en este build).
-    // DESVIACION: las teclas para caminar, pelear y cambiar la vista.
+    // DESVIACION: las teclas para caminar, pelear, cambiar la vista y girarla.
     if (title == 120) {
         if (KeyboardControls::Enabled()) {
             HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpWalk));
@@ -57,7 +57,10 @@ static void HelpWindow_BuildTextList(int title, int firstLine, int endLine)
             HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpSkill));
         }
         HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpView));
-        if (!gWindow.IsTouchHud()) HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpLook));
+        if (!gWindow.IsTouchHud()) {
+            HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpTurn));
+            HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpLook));
+        }
     }
     for (int i = firstLine; i < endLine; ++i) {
         // La segunda poción cambia de tecla (KeyboardControls.h).

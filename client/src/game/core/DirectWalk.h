@@ -16,13 +16,22 @@ void Tick(unsigned char* hero, float x, float y, bool pressed);
 // Se está pidiendo una dirección: el click al piso y los skills esperan.
 bool Wanted();
 
-// Recién se mandó un tramo: otro 0x10 ahora se perdería (ver DirectWalk.cpp).  El
-// click al piso, el ataque y levantar un item esperan.  Con sólo mouse, nunca.
+// Recién se mandó un tramo: el click al piso, el ataque y levantar un item esperan.
+// Con sólo mouse, nunca.
 bool JustSent();
 
+// Cuánto tiene que pasar entre un 0x10 y el siguiente, en ms, para que al server le
+// lleguen separados aunque la red sea irregular (net/MovePacer.h).
+DWORD MoveGap();
+
 // Las casillas cruzan de un lado al otro la recta hacia donde se camina
-// (WalkDirection::Along).  Cuánto está el héroe a un costado de ella, en unidades
-// del mundo: la primera persona va por la recta, y no se balancea.
+// (WalkDirection::Along).  El andador (MovePath) lleva al héroe por la recta y no de
+// centro en centro: corre (x, y), el centro de la casilla `point` de su camino.  Al
+// server le llegan las mismas casillas, y donde para es siempre el centro de una.
+void OntoLine(int point, float& x, float& y);
+
+// Cuánto está el héroe a un costado de la recta, en unidades del mundo (al lado de una
+// pared va por el centro de las casillas): la primera persona no se balancea.
 void Drift(float& x, float& y);
 
 // El server contestó un 0x10 del héroe: (x, y) es la última casilla del camino.

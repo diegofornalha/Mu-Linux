@@ -13,6 +13,7 @@
 #include "net/Protocol/ProtocolVersion.h"
 #include "net/Reconnect.h"
 #include "game/core/HeroVitals.h"
+#include "game/core/DirectWalk.h"
 #include "net/Ping.h"
 #include "net/Network.h"
 #include "net/NetChannel.h"
@@ -39,6 +40,7 @@ CNetwork gNetwork;
 
 void CNetwork::ResetCharacterData()
 {
+    ForgetMove();
     gServerCharacterStats.Reset();
     Skins::Reset();
     SkinWindow::Reset();
@@ -313,8 +315,19 @@ int CNetwork::SendRaw(const char* buf, int len)
 {
     if (!Platform::GetSocket().IsOpen(SocketClientSocket)) return 0;
     if (len <= 0 || len > 0x2000) return -1;
+    if (CMovePacer::IsMove(buf, len) && !m_Moves.Pass(buf, len, Platform::GetTimer().Ticks(), DirectWalk::MoveGap()))
+        return 0;
     // El canal cifra, manda y encola lo que el socket no tome (Fase 5, C4).
     return NetChannel::Send(buf, len) == len ? 0 : -1;
+}
+
+bool CNetwork::MoveReady() const { return m_Moves.Ready(Platform::GetTimer().Ticks(), DirectWalk::MoveGap()); }
+
+void CNetwork::TickMove()
+{
+    char packet[CMovePacer::Largest];
+    const int size = m_Moves.Due(packet, Platform::GetTimer().Ticks(), DirectWalk::MoveGap());
+    if (size > 0 && Platform::GetSocket().IsOpen(SocketClientSocket)) NetChannel::Send(packet, size);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

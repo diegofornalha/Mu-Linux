@@ -128,7 +128,6 @@ void CUserSettings::Load(const char* iniPath)
     m_Antialiasing = m_StartupAntialiasing = ReadOption(Opt::kAntialiasing, iniPath);
     m_HDTextures = m_StartupHDTextures = ReadOption(Opt::kHDTextures, iniPath) != 0;
     m_Shadows = ReadOption(Opt::kShadows, iniPath);
-    m_DepthFog = ReadOption(Opt::kDepthFog, iniPath) != 0;
     m_DynamicLights = ReadOption(Opt::kDynamicLights, iniPath);
     m_Bloom = ReadOption(Opt::kBloom, iniPath);
     m_Sky = ReadOption(Opt::kSky, iniPath) != 0;
@@ -139,7 +138,7 @@ void CUserSettings::Load(const char* iniPath)
     Platform::GetInput().SetGamepadEnabled(GetEffectiveControlMode() != CONTROL_CLASSIC);
     m_WalkMode = ReadOption(Opt::kWalkMode, iniPath);
     m_LookSpeed = ReadOption(Opt::kLookSpeed, iniPath);
-    m_ControlsNoticeShown = ReadOption(Opt::kControlsNotice, iniPath) != 0;
+    m_ControlsNotice = ReadOption(Opt::kControlsNotice, iniPath);
     m_CameraView = ReadOption(Opt::kCameraView, iniPath);
     m_CameraZoom = ReadOption(Opt::kCameraZoom, iniPath);
     m_DrawDistance = ReadOption(Opt::kDrawDistance, iniPath);
@@ -307,13 +306,6 @@ void CUserSettings::SetShadows(int level)
     Gfx::SetShadowMaps(level > 0, ShadowStrength());
 }
 
-void CUserSettings::SetDepthFog(bool enabled)
-{
-    m_DepthFog = enabled;
-    SaveInt(Opt::kDepthFog.section, Opt::kDepthFog.key, enabled ? 1 : 0);
-    Gfx::SetDepthFog(enabled);
-}
-
 void CUserSettings::SetDynamicLights(int level)
 {
     if (!Opt::InRange(Opt::kDynamicLights, level)) return;
@@ -362,10 +354,11 @@ void CUserSettings::SetLookSpeed(int speed)
     SaveInt(Opt::kLookSpeed.section, Opt::kLookSpeed.key, speed);
 }
 
-void CUserSettings::SetControlsNoticeShown()
+void CUserSettings::SetControlsNotice(int version)
 {
-    m_ControlsNoticeShown = true;
-    SaveInt(Opt::kControlsNotice.section, Opt::kControlsNotice.key, 1);
+    if (!Opt::InRange(Opt::kControlsNotice, version)) return;
+    m_ControlsNotice = version;
+    SaveInt(Opt::kControlsNotice.section, Opt::kControlsNotice.key, version);
 }
 
 void CUserSettings::SetCamera(int view, int zoom)

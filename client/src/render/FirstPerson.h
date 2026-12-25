@@ -8,7 +8,10 @@
 // lo que se elige con el cursor (monstruos, NPC, items, objetos) sigue igual.
 //
 // Una ventana, un diálogo o el chat devuelven el cursor hasta que se cierran.  Si lo
-// suelta el jugador (Esc, cambiar de pestaña), vuelve a mirar con un click.
+// suelta el jugador (X, Esc, cambiar de pestaña), vuelve a mirar con la X o un click.
+//
+// El mouse también se retiene para girar la cámara de afuera (la X, Camera3D.h), con la
+// mira más arriba que el héroe.  Ahí, soltarlo es dejar de girar con él.
 //
 // En la interfaz táctil no está: Z pasa de cerca a lejos.
 
@@ -41,15 +44,18 @@ float ControlYaw();
 void BeginStep();
 void EndStep();
 
-// Al dibujar, después de interpolar: la vista gira con lo último que se movió el
+// Al dibujar, después de interpolar: la cámara gira con lo último que se movió el
 // mouse, y no cada 40 ms.
 void ApplyLook();
 
 // Una vez por tick de input, antes de todo: toma o suelta el mouse, y con él deja
-// el cursor en la mira.  uiOpen: hay algo abierto que se maneja con el cursor.
-// También fuera del mapa, para soltarlo.
-void TickInput(bool uiOpen);
+// el cursor en la mira; y lee las flechas, que giran la cámara en cualquier vista.
+// uiOpen: hay algo abierto que se maneja con el cursor.  keysBlocked: algo se queda
+// con el teclado.  También fuera del mapa, para soltarlo.
+void TickInput(bool uiOpen, bool keysBlocked);
 
+// Tecla X en primera persona: suelta el mouse, o lo vuelve a tomar.
+void ToggleMouse();
 // Click en el mundo con el mouse suelto: vuelve a mirar.  true: era para eso, el
 // juego no lo ve.
 bool TakesClick();

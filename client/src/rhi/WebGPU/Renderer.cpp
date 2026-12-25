@@ -563,10 +563,10 @@ struct State {
     struct Atmosphere {
         float inverseViewProj[16];
         float camera[4];     // posición de la cámara en el mundo
-        float color[4];
+        float color[4];      // y cuánto tapa donde no se dibujó nada
         float params[4];     // modo, densidad, distancia inicial
         float viewport[4];   // x, y (desde arriba), ancho, alto en píxeles
-        // Cielo (Gfx::Sky): horizonte + activo, cénit + nubes, dirección del
+        // Cielo (Gfx::Sky): horizonte + cuánto tapa, cénit + nubes, dirección del
         // sol + lluvia, color del sol + tiempo.
         float sky0[4], sky1[4], sun[4], sunColor[4];
     } atmosphere{};
@@ -1770,8 +1770,8 @@ struct Atmosphere { inverseViewProj: mat4x4f, camera: vec4f, color: vec4f, param
 fn transmittance(position: vec4f) -> vec3f {
     let d = textureLoad(depth, vec2i(position.xy), 0);
     if (d >= 1.0) {
-        // Fondo: todo niebla, salvo que haya cielo (la niebla ya va hacia él).
-        return select(vec3f(0.0), vec3f(1.0), a.sky0.w > 0.5);
+        // Fondo: el color de la niebla, salvo que haya cielo (la niebla ya va hacia él).
+        return vec3f(select(1.0 - a.color.w, 1.0, a.sky0.w > 0.0));
     }
     let ndc = vec2f((position.x - a.viewport.x) / a.viewport.z * 2.0 - 1.0,
                     1.0 - (position.y - a.viewport.y) / a.viewport.w * 2.0);
@@ -1818,9 +1818,9 @@ fn fbm(p0: vec2f) -> f32 {
     let w = a.inverseViewProj * vec4f(ndc, 1.0, 1.0);
     let dir = normalize(w.xyz / w.w - a.camera.xyz);
     let up = dir.z;   // z para arriba en el mundo del 0.97k
+    // Bajo el horizonte queda el color de la niebla, en el que termina el terreno: con la
+    // cámara a media altura el alcance se acaba mucho antes, y otro color deja una franja.
     var sky = mix(a.sky0.rgb, a.sky1.rgb, smoothstep(-0.05, 0.55, up));
-    // Bajo el horizonte (el borde del mapa): más oscuro, hacia el horizonte.
-    sky = mix(sky, a.sky0.rgb * 0.6, smoothstep(0.0, -0.4, up));
     let sunDir = normalize(a.sun.xyz);
     let s = max(dot(dir, sunDir), 0.0);
     let clouds = a.sky1.w;
@@ -1834,7 +1834,7 @@ fn fbm(p0: vec2f) -> f32 {
         sky = mix(sky, cloudColor * (0.85 + 0.25 * s), cover * (0.75 + 0.25 * rain));
     }
     sky += a.sunColor.rgb * (pow(s, 600.0) * 2.0 + pow(s, 24.0) * 0.35 + pow(s, 4.0) * 0.12) * (1.0 - rain * 0.8);
-    return vec4f(clamp(sky, vec3f(0.0), vec3f(1.0)), 1.0);
+    return vec4f(clamp(sky, vec3f(0.0), vec3f(1.0)), a.sky0.w);
 }
 )WGSL";
 bool EnsureAtmosphere() {
@@ -1897,7 +1897,7 @@ bool EnsureAtmosphere() {
     };
     g.atmosphereMultiply = pipeline("fs_multiply", WGPUBlendFactor_Zero, WGPUBlendFactor_Src);
     g.atmosphereAdd = pipeline("fs_add", WGPUBlendFactor_One, WGPUBlendFactor_One);
-    g.atmosphereSky = pipeline("fs_sky", WGPUBlendFactor_One, WGPUBlendFactor_Zero);
+    g.atmosphereSky = pipeline("fs_sky", WGPUBlendFactor_SrcAlpha, WGPUBlendFactor_OneMinusSrcAlpha);
     g.atmosphereFormat = format; g.atmosphereSamples = samples;
     return g.atmosphereMultiply && g.atmosphereAdd && g.atmosphereSky && g.atmosphereBuffer;
 }
@@ -1930,7 +1930,7 @@ void EncodeAtmosphere(WGPUCommandEncoder encoder, unsigned width, unsigned heigh
     WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &rp);
     wgpuRenderPassEncoderSetViewport(pass, x, y, w, h, 0, 1);
     wgpuRenderPassEncoderSetBindGroup(pass, 0, group, 0, nullptr);
-    if (g.atmosphere.sky0[3] > 0.5f) {
+    if (g.atmosphere.sky0[3] > 0.0f) {
         wgpuRenderPassEncoderSetPipeline(pass, g.atmosphereSky);
         wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
     }
@@ -3327,7 +3327,7 @@ void ShadowScene(bool begin, const float* focus, float strength) {
     g.matrixRevision = ~0ull;   // los uniforms siguientes cambian el flag de receptor
     if (!begin) {
         // Niebla y cielo: una pasada nueva que se aplica antes de lo que siga.
-        if (g.shadowScene && (g.atmosphere.params[0] > 0.5f || g.atmosphere.sky0[3] > 0.5f)) {
+        if (g.shadowScene && (g.atmosphere.params[0] > 0.5f || g.atmosphere.sky0[3] > 0.0f)) {
             g.passes.emplace_back();
             g.passes.back().atmosphere = true;
         }
@@ -3356,11 +3356,12 @@ void ShadowScene(bool begin, const float* focus, float strength) {
     g.shadow.params[3] = ShadowLight::Bias;
     g.shadowFrame = true;
 }
-void Atmosphere(int mode, const float* color, float density, float start) {
+void Atmosphere(int mode, const float* color, float density, float start, float empty) {
     if (!g.ready || !g.shadowScene) return;
     g.atmosphere.params[0] = float(mode);
     g.atmosphere.params[1] = density;
     g.atmosphere.params[2] = start;
+    g.atmosphere.color[3] = empty;
     if (color) std::memcpy(g.atmosphere.color, color, 3 * sizeof(float));
 }
 // Mar (prueba): toma la cámara activa y abre una pasada que lo dibuja antes de

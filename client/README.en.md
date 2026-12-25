@@ -169,8 +169,8 @@ another version, login shows *"wrong version"*.
   pipeline, and a second WebGPU backend (Dawn) on DirectX 12, DirectX 11 or
   Vulkan. See [Rendering](#rendering).
 - **New graphics options**, all off by default: texture quality, sharpening,
-  antialiasing (FXAA and 4x MSAA), cast shadows, depth fog, draw distance with
-  the 3D camera, and an optional HD texture pack.
+  antialiasing (FXAA and 4x MSAA), cast shadows, draw distance, and an optional
+  HD texture pack.
 - **Unicode text.** The client types, draws and sends UTF-8: character and
   guild names in any script, color emoji, chat up to 200 bytes and fallback
   fonts for Chinese, Japanese, Korean, Arabic, Hebrew, Thai and Devanagari. See
@@ -390,15 +390,15 @@ there either, the binary's default. What was applied is logged to `debug.log`
 | `[Window] WindowMode` | — (deviation) | `1` = windowed, `0` = fullscreen. The 0.97k only runs fullscreen and looks for a 16-bit video mode that does not exist on Windows 10/11. |
 | `[Window] Borderless` | — (deviation) | `1` = no title bar or border. Windowed mode only. |
 | `[Window] Resolution` | `0` (640x480) | DLL indices: `0` 640x480, `1` 800x600, `2` 1024x768, `3` 1280x1024, `4` 1280x720, `5` 1366x768, `6` 1600x900, `7` 1920x1080, and `8` 3440x1440 (deviation). Note: `4` is not the registry's `4` (there it is 1600x1200). On wide screens the interface and notices are anchored to the edges. |
-| `[Window] RenderBackend` | `opengl` | Rendering backend; see [Rendering](#rendering), which also lists the graphics options (`TextureQuality`, `Sharpness`, `Antialiasing`, `Shadows`, `DepthFog`, `DrawDistance`, `HDTextures`). |
+| `[Window] RenderBackend` | `opengl` | Rendering backend; see [Rendering](#rendering), which also lists the graphics options (`TextureQuality`, `Sharpness`, `Antialiasing`, `Shadows`, `DrawDistance`, `HDTextures`). |
 | `[Window] RenderDecoupled` | `1` | Decouples rendering; `0` restores the 40 ms cap. Simulation stays at 25 Hz. |
 | `[Window] FpsLimit` | `60` | FPS cap while rendering is decoupled; `0` = unlimited. Options → Screen offers 25/30/60/120/144/unlimited. |
 | `[Window] VSync` | `0` | Vertical synchronization. Decoupling, VSync and FPS changes apply immediately and are saved from Options → Screen. VSync also caps unlimited rendering at the display refresh rate. F12 toggles the FPS counter on the left inside the game, including fullscreen; it starts hidden. |
 | `[Sound] EnableSound` | `1` | Sound effects. |
 | `[Sound] EnableMusic` | `0` (off) | The repo's `Config.ini` ships it as `1`. The login theme is `Data\Music\MuTheme.mp3`, which the pack does not include (as in the original). |
 | `[Sound] SoundLevel`, `MusicLevel` | — (deviation) | Volume from `0` (muted) to `9` (original volume); like the DLL, each level is 6.25 dB. |
-| `[Input] WalkMode` | `0` (deviation) | `0` = walk with the mouse and the keyboard (WASD or arrows), `1` = keyboard only, `2` = mouse only, like the original. Also in Options → View and keyboard. |
-| `[Input] LookSpeed` | `5` (deviation) | How much the mouse turns the view in first person, from `1` to `9`. Also in Options → View and keyboard. |
+| `[Input] WalkMode` | `0` (deviation) | `0` = walk with the mouse and the keyboard (WASD), `1` = keyboard only, `2` = mouse only, like the original. Also in Options → View and keyboard. |
+| `[Input] LookSpeed` | `5` (deviation) | How fast the arrow keys and the mouse turn the camera, from `1` to `9`. Also in Options → View and keyboard. |
 | `[Camera] View`, `Zoom` | `0`, `100` (deviation) | Camera view (`0` = normal, `1` = close, `2` = far, `3` = first person) and distance in % of the normal one (`40` to `170`). Changed with **Z**, the mouse wheel or Options → View and keyboard. |
 | `[User] Username` | — | Prefills the login username field. |
 | `[Language] LangSelection` | — (`Text.bmd`, which here is the Spanish variant) | Interface language: `Eng`, `Spn` or `Por`. Picks among the `Text_*.bmd` and `Dialog_*.bmd` in `Data/Local/`, and is the language the client asks the server for item, monster and skill names; see [Text, languages and Unicode](#text-languages-and-unicode). It is also the launcher language (Spanish when unset). |
@@ -411,13 +411,15 @@ there either, the binary's default. What was applied is logged to `debug.log`
 
 | Key | What it does |
 |---|---|
-| **W A S D** or arrows | Walk towards that side of the screen. With **Shift** the hero stays in place |
+| **W A S D** | Walk towards that side of the screen. With **Shift** the hero stays in place |
 | **F** / **T** (hold) | Normal hit / selected skill on the nearest monster |
 | **R** | The second potion, which is on **W** in the original. With `WalkMode=2` it goes back to **W** |
-| **Z** | Changes the view: normal, close, first person, far |
-| Mouse, in first person | Turns the view, with the crosshair in the center. **←** and **→** turn it too; **Esc**, a window or the chat free the cursor, and a click on the world looks around again |
+| **Z** | Changes the view: normal, close, first person, far. On reaching the normal one the camera goes back to its usual angle |
+| **←** **→** / **↑** **↓** | Turn the camera around the hero / tilt it up and down, in any view. Dragging with the middle button does the same |
+| **X** | The mouse turns the camera, and again gives the cursor back. While it turns, the left button works as **F** and the right one as **T** |
+| Mouse, in first person | Turns the view, with the crosshair in the center. **X**, **Esc**, a window or the chat free the cursor, and a click on the world looks around again |
 | Mouse wheel | Moves the camera closer or farther; over the chat, scrolls it |
-| **F10** / **F11** | Turns on the 3D camera / puts it back to normal |
+| **F10** / **F11** | Same as **X** / puts the camera back to normal, as in the injection DLL |
 | **F12** | Shows or hides the FPS |
 | **H** | Event panel |
 | **Ctrl+V** | Pastes into the text field |
@@ -511,17 +513,15 @@ Advanced → Graphics**, and saved under `[Window]`.
 | `Sharpness` | `0` to `3` | Edge sharpening on the 3D image; `3` is AMD CAS's maximum. |
 | `Antialiasing` | `0` off, `1` FXAA, `2` 4x MSAA, `3` 4x MSAA + FXAA | MSAA applies on restart. |
 | `Shadows` | `0` the original's flat shadow, `1` soft, `2` strong | Cast shadows with a shadow map. |
-| `DepthFog` | `0` / `1` | Depth fog with the 3D camera. |
-| `DrawDistance` | `0` to `3` (×1, ×1.5, ×2, ×3) | Draw range with the 3D camera. Far away only the terrain is drawn. |
+| `DrawDistance` | `0` to `3` (×1, ×1.5, ×2, ×3) | Draw range when the horizon is in sight. Far away only the terrain is drawn. |
 | `HDTextures` | `0` / `1` | Uses the `-hd` versions found next to the files (see [HD pack](#hd-pack)). The repo ships a ×2 texture pack; applies on restart. |
 
-The **views** (**Z** or the mouse wheel) move the camera closer or farther
-without turning it; the normal one is the original's.
-
-The **3D camera** (**F10**, **F11** puts it back to normal) is the injection
-DLL's. Draw distance and depth fog only apply with it: the normal camera sees
-the same as the original. Each map's fog is defined by the server
-(`MapFog.txt`); with the 3D camera and `DepthFog=1` the depth fog replaces it.
+The **views** (**Z** or the mouse wheel) move the camera closer or farther, and the
+**arrow keys** turn and tilt it around the hero; the normal one, not turned, is the
+original camera and sees what it sees. Tilting it until the horizon shows, or first
+person, brings in the sky, the draw distance and a depth fog that hides the edge of
+the map. That fog replaces the one of each map, which is set by the server
+(`MapFog.txt`).
 
 ### HD pack
 

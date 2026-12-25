@@ -32,7 +32,6 @@ constexpr IntOption kSharpness{ "Window", "Sharpness", 0, 3, 0 };
 constexpr IntOption kAntialiasing{ "Window", "Antialiasing", 0, 3, 0 };
 constexpr IntOption kHDTextures{ "Window", "HDTextures", 0, 1, 0 };
 constexpr IntOption kShadows{ "Window", "Shadows", 0, 2, 0 };
-constexpr IntOption kDepthFog{ "Window", "DepthFog", 0, 1, 0 };
 constexpr IntOption kDynamicLights{ "Window", "DynamicLights", 0, 2, 1 };
 constexpr IntOption kBloom{ "Window", "Bloom", 0, 2, 1 };
 constexpr IntOption kSky{ "Window", "Sky", 0, 1, 1 };
@@ -55,13 +54,13 @@ constexpr IntOption kMusicLevel{ "Sound", "MusicLevel", 0, 9, 6 };
 // teclado, el mando no se lee), 2 joystick (interfaz clásica + mando), 3
 // táctil (interfaz táctil de la página + mando; sólo en el cliente web).
 constexpr IntOption kControlMode{ "Input", "ControlMode", 0, 3, 0 };
-// [Input] WalkMode: 0 mouse y teclado (WASD y flechas), 1 sólo teclado (el
-// click al piso no camina), 2 sólo mouse, como el 0.97k.
+// [Input] WalkMode: 0 mouse y teclado (WASD), 1 sólo teclado (el click al piso no
+// camina), 2 sólo mouse, como el 0.97k.
 constexpr IntOption kWalkMode{ "Input", "WalkMode", 0, 2, 0 };
-// 1: el aviso de los controles nuevos ya se mostró en el chat.
-constexpr IntOption kControlsNotice{ "Input", "ControlsNotice", 0, 1, 0 };
+// El último aviso de los controles nuevos que se mostró en el chat (KeyboardControls).
+constexpr IntOption kControlsNotice{ "Input", "ControlsNotice", 0, 2, 0 };
 
-// [Input] LookSpeed: cuánto gira la vista con el mouse en primera persona.
+// [Input] LookSpeed: cuánto gira la cámara con el mouse y con las flechas.
 constexpr IntOption kLookSpeed{ "Input", "LookSpeed", 1, 9, 5 };
 
 // [Camera] View: 0 normal (la del 0.97k), 1 cerca, 2 lejos, 3 primera persona (sin

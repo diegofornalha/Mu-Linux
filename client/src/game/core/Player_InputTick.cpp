@@ -527,7 +527,7 @@ static void HUD_HotkeyTick(void)
     int kK = PressKey('K');
     int kTab = PressKey(VK_TAB);
     int kSpace = PressKey(VK_SPACE);
-    int kF10 = PressKey(VK_F10);
+    int kX = PressKey('X') | PressKey(VK_F10);
     int kF11 = PressKey(VK_F11);
     int kZ = PressKey('Z');
     // Levantar un ítem también es caminar: espera si recién se mandó un tramo.
@@ -548,8 +548,9 @@ static void HUD_HotkeyTick(void)
         s_pickUpWaiting = false;
         HUD_PickUpNearestItem();
     }
-    // DESVIACION (DLL Controller.cpp): F10 activa la cámara 3D, F11 la restaura.
-    if (kF10) gCamera3D.Toggle();
+    // DESVIACION (DLL Controller.cpp): F10 activa la cámara 3D, F11 la restaura.  En una
+    // Mac son el volumen y el escritorio: también la X, y la Z hasta la normal.
+    if (kX && !HUD_WantsCursor()) gCamera3D.ToggleMouse();
     if (kF11) gCamera3D.Restore();
     // DESVIACION: Z pasa a la vista siguiente (Camera3D.h).
     if (kZ) gCamera3D.NextView();
@@ -704,7 +705,7 @@ bool Pad_TargetValid(int index) {
 // y así un panel o un botón que tenga debajo no recibe el "click".  Sin nadie a
 // quien apuntar, el skill es el click derecho de siempre en el lugar del cursor.
 void Pad_PlaceCursor(bool acting, bool aimed) {
-    // En primera persona ya está en la mira, lejos de cualquier ventana.
+    // Con el mouse retenido ya está en la mira, lejos de cualquier ventana.
     if (FirstPerson::Aiming()) {
         s_cursorPinned = false;
         s_cursorIdle = true;
@@ -736,12 +737,13 @@ void Pad_PlaceCursor(bool acting, bool aimed) {
 
 // Lee el mando y el teclado y los vuelca a los flags de mouse del juego.
 void Pad_Apply() {
-    FirstPerson::TickInput(HUD_WantsCursor());
+    // DESVIACION: WASD, F y T hacen lo mismo que el mando, y las flechas giran la
+    // cámara.  Un diálogo cualquiera, también el menú de Esc, se queda con las teclas.
+    const bool blocked = SceneFlag != 5 || HUD_HotkeysBlocked()
+        || GoldInputEnable != 0 || ErrorMessage != MESSAGE_NONE || DAT_07eaa14c != 0;
+    FirstPerson::TickInput(HUD_WantsCursor(), blocked);
     s_pad = Platform::GetInput().Pad();
-    // DESVIACION: WASD, las flechas, F y T hacen lo mismo que el mando.  Un
-    // diálogo cualquiera, también el menú de Esc, se queda con las teclas.
-    const KeyboardControls::State keys = KeyboardControls::Read(SceneFlag != 5 || HUD_HotkeysBlocked()
-        || GoldInputEnable != 0 || ErrorMessage != MESSAGE_NONE || DAT_07eaa14c != 0);
+    const KeyboardControls::State keys = KeyboardControls::Read(blocked);
     if (SceneFlag == 5) KeyboardControls::Notice();
     const bool stick = s_pad.moveX * s_pad.moveX + s_pad.moveY * s_pad.moveY >= 0.09f;
     s_movePressed = stick ? !s_stickHeld : keys.pressed;
@@ -895,7 +897,12 @@ int PadControls_Target(void) {
     // Un escudo, una cura o una mejora son para uno mismo: con un monstruo
     // elegido no salen.
     if (s_pad.skill && !SkillToggle::CanRepeat()) { s_padTarget = -1; return -1; }
-    if (FirstPerson::Showing()) return PadControls_TargetAhead();
+    if (FirstPerson::Showing() || FirstPerson::Aiming()) {
+        const int current = s_padTarget, ahead = PadControls_TargetAhead();
+        if (ahead >= 0 || FirstPerson::Showing()) return ahead;
+        // De afuera también se ve al que está atrás: sin nadie adelante, el más cercano.
+        s_padTarget = current;
+    }
     if (Pad_TargetValid(s_padTarget)) return s_padTarget;
     const CHARACTER* hero = AsCharacter(Hero);
     // El más cercano con línea de tiro; si no hay ninguno, el más cercano.

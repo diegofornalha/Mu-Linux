@@ -13,6 +13,7 @@
 // Formato de entrada de todos los Send*: [C1][len][opcode][payload] en claro.
 
 #include "platform/PlatformHeaders.h"
+#include "net/MovePacer.h"
 
 class CNetwork {
 public:
@@ -39,6 +40,13 @@ public:
     // Bytes ya enmarcados: aplica el cifrado de MuEmu y encola el resto si el
     // socket devuelve WSAEWOULDBLOCK. 0 = ok, -1 = error.
     int SendRaw(const char* buf, int len);
+
+    // Los 0x10 del héroe salen separados (MovePacer.h), y SendRaw acepta el que se
+    // adelanta.  MoveReady: uno nuevo saldría ya.  TickMove, una vez por cuadro, manda el
+    // que esperaba, y ForgetMove lo descarta: el server puso al héroe en otro lado.
+    bool MoveReady() const;
+    void TickMove();
+    void ForgetMove() { m_Moves.Forget(); }
 
     // F1/01 PMSG_CONNECT_ACCOUNT_SEND con cuenta y contraseña (hasta 10
     // caracteres cada una).  Lo usan el login y la reconexión.
@@ -73,6 +81,8 @@ private:
     void SendFrameC1(const BYTE* pkt, int len);
     void SendFrameC3(const BYTE* pkt, int len);
     void SendResolved(const BYTE* pkt, int len, bool chosenC3, const char* who);
+
+    CMovePacer m_Moves;
 
     char m_SendSerial = 0; // IDA: DAT_05826CEB (0x05826CEB)
     DWORD m_ReceiveSerial = 0; // IDA: g_byPacketSerialRecv (0x05826CEC)

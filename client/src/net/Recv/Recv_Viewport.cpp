@@ -315,6 +315,7 @@ void NetRecv_11(BYTE* Msg, int Size, BYTE hdr, BYTE sub, bool bEncrypted)
         // quedaban, pisaba la grilla corregida y el camino siguiente volvía a
         // salir lejos de la posición del server, rechazo tras rechazo.  Se
         // corta el camino y el deslizamiento (JumpTime) lo lleva al lugar.
+        if (h == (BYTE*)Hero) gNetwork.ForgetMove();
         if (h == (BYTE*)Hero && AsCharacter(h)->Movement) {
             AsCharacter(h)->PathCurrent = 0;
             AsCharacter(h)->PathSubstep = 0;

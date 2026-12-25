@@ -32,7 +32,8 @@ struct
     float yaw = 0.0f;                // el CameraAngle[2] que dejó EndStep
 } s_view;
 
-// El mouse.  Lo pide el juego y lo puede soltar el jugador (Esc en el navegador).
+// El mouse, acá o girando la cámara de afuera.  Lo pide el juego y lo puede soltar el
+// jugador (Esc en el navegador).
 struct
 {
     enum { Free, Asking, Held, Released } state = Free;
@@ -67,7 +68,15 @@ void TurnWithMouse()
     float x = 0.0f, y = 0.0f;
     if (!Platform::GetInput().TakeMouseLook(x, y)) return;
     const float degrees = MouseDegrees(gUserSettings.GetLookSpeed()) * 480.0f / (float)gWindow.GetHeight();
-    s_view.look = Turned(s_view.look, x * degrees, y * degrees);
+    if (gCamera3D.MouseTurns()) gCamera3D.TurnByMouse({ x * degrees, y * degrees });
+    else s_view.look = Turned(s_view.look, x * degrees, y * degrees);
+}
+
+// Sostenida, o apretada y soltada desde la lectura anterior.
+bool Key(int key)
+{
+    const int16_t state = Platform::GetInput().KeyState(key);
+    return (state & 0x8000) != 0 || (state & 1) != 0;
 }
 
 // Dónde vuelve a aparecer el cursor cuando se lo suelte.
@@ -103,6 +112,14 @@ void Release(bool byPlayer)
     }
     s_mouse.state = byPlayer ? s_mouse.Released : s_mouse.Free;
     Platform::GetInput().SetMouseLook(false);
+}
+
+// Lo soltó el jugador, o el navegador no lo da.  En primera persona espera un click;
+// girando la de afuera, el cursor vuelve a ser el de siempre.
+void Lose()
+{
+    Release(Possible());
+    gCamera3D.StopMouse();
 }
 }
 
@@ -174,18 +191,22 @@ void FirstPerson::Crosshair(int& x, int& y)
     const bool full = gWindow.IsWide() || gUserSettings.GetAntilag(ANTILAG_INTERFACE);
     x = gWindow.IsWide() ? 320 : GetScreenWidth() / 2;
     y = full ? 240 : 216;
+    // De afuera el centro lo ocupa el héroe: apunta a lo que tiene adelante.
+    if (gCamera3D.MouseTurns()) y = y * 7 / 12;
 }
 
 void FirstPerson::BeginStep()
 {
-    // F10, F11 y el cambio de escena giran la cámara de siempre: vale lo que dejaron.
+    // El cambio de escena gira la cámara de siempre: vale lo que dejó.
     if (!Showing() || CameraAngle[2] != s_view.yaw) s_view.outsideYaw = CameraAngle[2];
     CameraAngle[2] = s_view.outsideYaw;
+    if (gCamera3D.MouseTurns()) TurnWithMouse();
 }
 
 void FirstPerson::EndStep()
 {
     s_view.outsidePitch = CameraAngle[0];
+    s_view.outsideYaw = CameraAngle[2];      // girada en este paso (CCamera3D::StepView)
     s_view.before = s_view.now;
     const bool wanted = Possible();
     if (!wanted && !Showing()) { s_view.step = 0.0f; s_view.yaw = CameraAngle[2]; return; }
@@ -238,37 +259,44 @@ void FirstPerson::EndStep()
 
 void FirstPerson::ApplyLook()
 {
-    if (!Showing()) return;
     TurnWithMouse();
+    if (!Showing()) { gCamera3D.ApplyTurn(); return; }
     // Lo que giran las teclas se reparte en los cuadros del paso.
     const float rest = 1.0f - RenderInterpolation_Alpha(), weight = Weight();
     const Look look = Turned(s_view.look, -s_view.turning.yaw * rest, -s_view.turning.down * rest);
-    CameraAngle[0] = Blend(s_view.outsidePitch, Pitch(look.down) + EarthQuake, weight);
-    CameraAngle[2] = BlendAngle(s_view.outsideYaw, look.yaw, weight);
+    const CCamera3D::Turn outside = gCamera3D.FrameTurn();
+    CameraAngle[0] = Blend(s_view.outsidePitch + outside.below, Pitch(look.down) + EarthQuake, weight);
+    CameraAngle[2] = BlendAngle(s_view.outsideYaw + outside.right, look.yaw, weight);
 }
 
-void FirstPerson::TickInput(bool uiOpen)
+void FirstPerson::TickInput(bool uiOpen, bool keysBlocked)
 {
     Platform::IInput& input = Platform::GetInput();
-    const bool possible = Possible();
-    if (SceneFlag != 5 && Showing()) {
-        // Salió del mapa: la próxima vez se entra de nuevo.
-        CameraAngle[2] = s_view.outsideYaw;
-        s_view = {};
+    const bool possible = Possible(), looks = possible || gCamera3D.MouseTurns();
+    if (SceneFlag != 5) {
+        if (Showing()) {
+            // Salió del mapa: la próxima vez se entra de nuevo.
+            CameraAngle[2] = s_view.outsideYaw;
+            s_view = {};
+        }
+        gCamera3D.LeaveMap();
     }
 
-    // Las flechas y la palanca derecha también giran, por si no se puede usar el mouse.
+    // Las flechas giran en cualquier vista; la palanca derecha, cuando no mueve el cursor.
     float stickX = 0.0f, stickY = 0.0f;
-    input.LookStick(possible && !uiOpen, stickX, stickY);
-    if (possible && !uiOpen) {
-        if (input.KeyState(VK_LEFT) & 0x8000) stickX = -1.0f;
-        if (input.KeyState(VK_RIGHT) & 0x8000) stickX = 1.0f;
+    input.LookStick(looks && !uiOpen, stickX, stickY);
+    const float right = (float)(Key(VK_RIGHT) - Key(VK_LEFT)), below = (float)(Key(VK_DOWN) - Key(VK_UP));
+    if (SceneFlag == 5 && !keysBlocked && !gWindow.IsTouchHud()) {
+        if (right != 0.0f) stickX = right;
+        if (below != 0.0f) stickY = below;
     }
     const float degrees = KeyDegrees(gUserSettings.GetLookSpeed()) * 0.04f;
-    s_view.turning = { stickX * degrees, stickY * degrees * 0.6f };
+    const Look turning = { stickX * degrees, stickY * degrees * 0.6f };
+    s_view.turning = possible ? turning : Look{};
+    if (!possible) gCamera3D.TurnByKeys({ turning.yaw, turning.down });
 
     const bool held = input.HasMouseLook();
-    if (!possible || uiOpen) {
+    if (!looks || uiOpen) {
         if (s_mouse.state != s_mouse.Free || held) Release(false);
         s_mouse.refused = 0;
         return;
@@ -280,16 +308,24 @@ void FirstPerson::TickInput(bool uiOpen)
         break;
     case s_mouse.Asking:
         if (held) { s_mouse.state = s_mouse.Held; s_mouse.refused = 0; break; }
-        if (Now() - s_mouse.since > GiveUpMs) { ++s_mouse.refused; Release(true); }
+        if (Now() - s_mouse.since > GiveUpMs) { ++s_mouse.refused; Lose(); }
         else if (Now() - s_mouse.asked > AskAgainMs) Ask();
         break;
     case s_mouse.Held:
-        if (!held) Release(true);
+        if (!held) Lose();
         break;
     case s_mouse.Released:
         break;
     }
     if (Aiming()) PinCursor();
+}
+
+void FirstPerson::ToggleMouse()
+{
+    if (!Possible()) return;
+    if (s_mouse.state == s_mouse.Held || s_mouse.state == s_mouse.Asking) { Lose(); return; }
+    KeepCursor();
+    Ask();
 }
 
 bool FirstPerson::WaitsClick()

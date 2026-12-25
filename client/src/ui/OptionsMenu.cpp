@@ -727,7 +727,6 @@ void COptionsMenu::RenderGraphics()
     const int shadows = gUserSettings.GetShadows();
     Platform::TextFormatSecure(text, gClientText.Get(ClientTextId::Shadows), shadowNames[shadows]);
     RenderSelector((float)RowY(row++), text, shadows > 0, shadows < 2);
-    RenderToggle((float)RowY(row++), gClientText.Get(ClientTextId::DepthFog), gUserSettings.GetDepthFog());
     // DESVIACION: distancia de dibujado.
     static const char* const distanceNames[4] = { "Normal", "x1.5", "x2", "x3" };
     const int distance = gUserSettings.GetDrawDistance();
@@ -821,10 +820,6 @@ bool COptionsMenu::UpdateGraphics()
         if (shadowStep) gUserSettings.SetShadows(shadows + (shadowStep > 0 ? 1 : -1));
         return true;
     }
-    if (UpdateToggle(RowY(row++), clicked)) {
-        if (clicked) gUserSettings.SetDepthFog(!gUserSettings.GetDepthFog());
-        return true;
-    }
     const int distance = gUserSettings.GetDrawDistance();
     const int distanceStep = UpdateSelector(RowY(row++), distance > 0, distance < 3);
     if (distanceStep != INT_MIN) {
@@ -858,7 +853,7 @@ void COptionsMenu::RenderLighting()
     const int bloom = gUserSettings.GetBloom();
     Platform::TextFormatSecure(text, gClientText.Get(ClientTextId::Bloom), bloomNames[bloom]);
     RenderSelector((float)RowY(row++), text, bloom > 0, bloom < 2);
-    RenderToggle((float)RowY(row++), gClientText.Get(ClientTextId::Sky), gUserSettings.GetSky());
+    RenderToggle((float)RowY(row++), gClientText.Get(ClientTextId::SkyOption), gUserSettings.GetSky());
     const char* const underwaterNames[3] = { "Off", gClientText.Get(ClientTextId::UnderwaterNoWobble), "On" };
     const int underwater = gUserSettings.GetUnderwater();
     Platform::TextFormatSecure(text, gClientText.Get(ClientTextId::Underwater), underwaterNames[underwater]);
@@ -904,8 +899,8 @@ bool COptionsMenu::UpdateLighting()
 
 // ── Visión y teclado ────────────────────────────────────────────
 // DESVIACION: la vista de la cámara (CameraView.h), con qué se camina
-// (KeyboardControls.h) y la velocidad de la primera persona (FirstPerson.h).  Con la
-// interfaz táctil, sólo las vistas de siempre.
+// (KeyboardControls.h) y a qué velocidad gira la cámara (Camera3D.h).  Con la interfaz
+// táctil, sólo las vistas de siempre.
 static int LastView() { return gWindow.IsTouchHud() ? CameraView::Far : CameraView::First; }
 
 void COptionsMenu::RenderView()

@@ -169,9 +169,8 @@ de outra versão, o login mostra *"versão incorreta"*.
   do 0.97k, e um segundo backend WebGPU (Dawn) sobre DirectX 12, DirectX 11 ou
   Vulkan. Veja [Render](#render).
 - **Novas opções gráficas**, todas desligadas por padrão: qualidade de
-  texturas, nitidez, antialiasing (FXAA e MSAA 4x), sombras projetadas, névoa
-  por profundidade, distância de desenho com a câmera 3D e um pacote opcional
-  de texturas HD.
+  texturas, nitidez, antialiasing (FXAA e MSAA 4x), sombras projetadas,
+  distância de desenho e um pacote opcional de texturas HD.
 - **Texto Unicode.** O cliente digita, desenha e envia UTF-8: nomes de
   personagem e guild em qualquer escrita, emojis coloridos, chat de até 200
   bytes e fontes de reserva para chinês, japonês, coreano, árabe, hebraico,
@@ -388,15 +387,15 @@ estiver lá, o padrão do binário. O que foi aplicado fica no `debug.log` (linh
 | `[Window] WindowMode` | — (desvio) | `1` = em janela, `0` = tela cheia. O 0.97k só roda em tela cheia e procura um modo de vídeo de 16 bits que não existe no Windows 10/11. |
 | `[Window] Borderless` | — (desvio) | `1` = sem barra de título nem borda. Só vale em modo janela. |
 | `[Window] Resolution` | `0` (640x480) | Índices do DLL: `0` 640x480, `1` 800x600, `2` 1024x768, `3` 1280x1024, `4` 1280x720, `5` 1366x768, `6` 1600x900, `7` 1920x1080, e `8` 3440x1440 (desvio). Atenção: o `4` não é o mesmo do registro (lá é 1600x1200). Em telas largas a interface e os avisos ficam ancorados às bordas. |
-| `[Window] RenderBackend` | `opengl` | Backend de render; veja [Render](#render), onde também estão as opções gráficas (`TextureQuality`, `Sharpness`, `Antialiasing`, `Shadows`, `DepthFog`, `DrawDistance`, `HDTextures`). |
+| `[Window] RenderBackend` | `opengl` | Backend de render; veja [Render](#render), onde também estão as opções gráficas (`TextureQuality`, `Sharpness`, `Antialiasing`, `Shadows`, `DrawDistance`, `HDTextures`). |
 | `[Window] RenderDecoupled` | `1` | Desacopla a renderização; `0` volta ao limite de 40 ms. A simulação permanece em 25 Hz. |
 | `[Window] FpsLimit` | `60` | Limite de FPS com renderização desacoplada; `0` = sem limite. Opções → Tela oferece 25/30/60/120/144/sem limite. |
 | `[Window] VSync` | `0` | Sincronização vertical. Desacoplamento, VSync e FPS são aplicados na hora e salvos em Opções → Tela. VSync também limita a opção sem limite à frequência da tela. F12 mostra ou oculta os FPS à esquerda dentro do jogo, inclusive em tela cheia; começa oculto. |
 | `[Sound] EnableSound` | `1` | Efeitos sonoros. |
 | `[Sound] EnableMusic` | `0` (desligada) | O `Config.ini` do repo a traz em `1`. O tema do login é `Data\Music\MuTheme.mp3`, que o pack não traz (como no original). |
 | `[Sound] SoundLevel`, `MusicLevel` | — (desvio) | Volume de `0` (mudo) a `9` (volume original); como no DLL, cada nível são 6,25 dB. |
-| `[Input] WalkMode` | `0` (desvio) | `0` = anda com o mouse e com o teclado (WASD ou setas), `1` = só teclado, `2` = só mouse, como no original. Também em Opções → Visão e teclado. |
-| `[Input] LookSpeed` | `5` (desvio) | Quanto a visão gira com o mouse na primeira pessoa, de `1` a `9`. Também em Opções → Visão e teclado. |
+| `[Input] WalkMode` | `0` (desvio) | `0` = anda com o mouse e com o teclado (WASD), `1` = só teclado, `2` = só mouse, como no original. Também em Opções → Visão e teclado. |
+| `[Input] LookSpeed` | `5` (desvio) | Quanto a câmera gira com as setas e com o mouse, de `1` a `9`. Também em Opções → Visão e teclado. |
 | `[Camera] View`, `Zoom` | `0`, `100` (desvio) | Visão da câmera (`0` = normal, `1` = perto, `2` = longe, `3` = primeira pessoa) e distância em % da normal (`40` a `170`). Mudam com **Z**, com a roda do mouse ou em Opções → Visão e teclado. |
 | `[User] Username` | — | Preenche o campo de usuário do login. |
 | `[Language] LangSelection` | — (`Text.bmd`, que aqui é a variante em espanhol) | Idioma da interface: `Eng`, `Spn` ou `Por`. Escolhe entre os `Text_*.bmd` e `Dialog_*.bmd` de `Data/Local/` e é o idioma que o cliente pede ao servidor para os nomes de itens, monstros e skills; veja [Textos, idiomas e Unicode](#textos-idiomas-e-unicode). Também é o idioma do launcher (sem valor, espanhol). |
@@ -409,13 +408,15 @@ estiver lá, o padrão do binário. O que foi aplicado fica no `debug.log` (linh
 
 | Tecla | O que faz |
 |---|---|
-| **W A S D** ou setas | Andam para aquele lado da tela. Com **Shift** o herói fica no lugar |
+| **W A S D** | Andam para aquele lado da tela. Com **Shift** o herói fica no lugar |
 | **F** / **T** (segurar) | Golpe normal / skill escolhido no monstro mais próximo |
 | **R** | A segunda poção, que no original fica no **W**. Com `WalkMode=2` volta para o **W** |
-| **Z** | Troca a visão: normal, perto, primeira pessoa, longe |
-| Mouse, na primeira pessoa | Gira a visão, com a mira no centro. **←** e **→** também giram; **Esc**, uma janela ou o chat soltam o cursor, e um clique no mundo volta a olhar |
+| **Z** | Troca a visão: normal, perto, primeira pessoa, longe. Ao chegar na normal a câmera volta ao ângulo de sempre |
+| **←** **→** / **↑** **↓** | Giram a câmera ao redor do herói / inclinam para cima e para baixo, em qualquer visão. Arrastar com o botão do meio faz o mesmo |
+| **X** | O mouse gira a câmera, e outra vez devolve o cursor. Enquanto gira, o botão esquerdo vale como **F** e o direito como **T** |
+| Mouse, na primeira pessoa | Gira a visão, com a mira no centro. **X**, **Esc**, uma janela ou o chat soltam o cursor, e um clique no mundo volta a olhar |
 | Roda do mouse | Aproxima e afasta a câmera; sobre o chat, rola o chat |
-| **F10** / **F11** | Ativa a câmera 3D / a volta ao normal |
+| **F10** / **F11** | O mesmo que **X** / volta a câmera ao normal, como no DLL de injeção |
 | **F12** | Mostra ou oculta os FPS |
 | **H** | Painel de eventos |
 | **Ctrl+V** | Cola no campo de texto |
@@ -509,18 +510,15 @@ Tela → Avançado → Gráficos**, e salvas em `[Window]`.
 | `Sharpness` | `0` a `3` | Realce de bordas na imagem 3D; `3` é o máximo do AMD CAS. |
 | `Antialiasing` | `0` desligado, `1` FXAA, `2` MSAA 4x, `3` MSAA 4x + FXAA | O MSAA é aplicado ao reiniciar. |
 | `Shadows` | `0` sombra plana do original, `1` suaves, `2` fortes | Sombras projetadas com mapa de sombras. |
-| `DepthFog` | `0` / `1` | Névoa por profundidade com a câmera 3D. |
-| `DrawDistance` | `0` a `3` (×1, ×1,5, ×2, ×3) | Alcance de desenho com a câmera 3D. Ao longe só o terreno é desenhado. |
+| `DrawDistance` | `0` a `3` (×1, ×1,5, ×2, ×3) | Alcance de desenho quando se vê o horizonte. Ao longe só o terreno é desenhado. |
 | `HDTextures` | `0` / `1` | Usa as versões `-hd` que estiverem ao lado dos arquivos (veja [Pacote HD](#pacote-hd)). O repo traz um pacote de texturas ×2; aplicado ao reiniciar. |
 
-As **visões** (tecla **Z** ou roda do mouse) aproximam e afastam a câmera sem
-girá-la; a normal é a do original.
-
-A **câmera 3D** (tecla **F10**; **F11** a volta ao normal) é a do DLL de
-injeção. A distância de desenho e a névoa por profundidade só valem com ela: a
-câmera normal vê o mesmo que o original. A névoa de cada mapa é definida pelo
-servidor (`MapFog.txt`); com a câmera 3D e `DepthFog=1`, a névoa por
-profundidade a substitui.
+As **visões** (tecla **Z** ou roda do mouse) aproximam e afastam a câmera, e as
+**setas** a giram e inclinam ao redor do herói; a normal, sem girar, é a do
+original e vê o mesmo que ela. Ao incliná-la até ver o horizonte, ou na primeira
+pessoa, entram o céu, a distância de desenho e uma névoa por profundidade que
+cobre a borda do mapa. Essa névoa substitui a de cada mapa, que é definida pelo
+servidor (`MapFog.txt`).
 
 ### Pacote HD
 

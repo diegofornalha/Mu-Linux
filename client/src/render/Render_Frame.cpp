@@ -506,10 +506,10 @@ void Render_Scene3D(void)
     FogEnable = 0;   // FogEnable = false
     // DESVIACION (DLL MapFog, ahora catálogo 0.97.20): con niebla definida por
     // el server se prende (el DLL parcheaba este 0 por un 1).
-    // Con la cámara 3D y la niebla por profundidad, ésta reemplaza a la del
-    // server: bruma hacia el color de fondo propio del mapa, sin teñir el fondo.
-    Gfx::ForceDepthFog(FirstPerson::Showing());
-    if (gContentCatalog.HasMapFog() && !(gCamera3D.ShowsHorizon() && Gfx::DepthFog())) FogEnable = 1;
+    // Con el horizonte a la vista la reemplaza la niebla por profundidad: bruma hacia
+    // el color de fondo propio del mapa, sin teñir el fondo.
+    Gfx::SetDepthFog(gCamera3D.ShowsHorizon());
+    if (gContentCatalog.HasMapFog() && !Gfx::DepthFog()) FogEnable = 1;
 
     // ── 2. Camera position ────────────────────────────────────────────────────
     // Cámara autoritativa preparada al finalizar el paso de simulación.
@@ -647,12 +647,11 @@ void Render_Scene3D(void)
     Player_Render();                             // Player_Render
     Trail_RenderAll();
     CheckSprites();                              // CheckSprites — faltaba (mark sprites antes de BeginSprite)
-    // DESVIACION: niebla por profundidad (opción). Atlans bajo el agua; el resto,
-    // una bruma suave hacia el color de fondo (el de la niebla del server, si hay).
-    // Se ata al alcance de la cámara: empieza a la mitad y llega casi al máximo
-    // en el borde de lo dibujado, que así no se ve.
-    // Sólo con la cámara 3D (F10) o en primera persona: con la normal no hay borde
-    // lejano que tapar.
+    // DESVIACION: niebla por profundidad. Atlans bajo el agua; el resto, una bruma
+    // suave hacia el color de fondo.  Tapa el borde de lo dibujado, que con la cámara
+    // de siempre no se ve: entra y sale con lo que se ve del horizonte, al inclinarla
+    // (Camera3D.h) o al pasar a primera persona.
+    const float eyes = FirstPerson::Weight(), outside = gCamera3D.HorizonWeight(), amount = eyes > outside ? eyes : outside;
     if (gCamera3D.ShowsHorizon()) {
         // Empieza a la mitad del alcance normal y llega al borde del ampliado
         // (distancia de dibujado), donde ya sólo queda el terreno.
@@ -661,20 +660,22 @@ void Render_Scene3D(void)
         const float end = CameraViewFar * 0.85f;
         const float scale = gUserSettings.DrawDistanceScale();
         // En primera persona arranca antes: a 15 casillas aparecen de golpe los
-        // monstruos que manda el server.  Entra y sale con la cámara.
-        const bool eyes = FirstPerson::Showing();
-        const float start = CameraViewFar / scale * (eyes ? 0.3f : 0.5f), amount = eyes ? FirstPerson::Weight() : 1.0f;
+        // monstruos que manda el server.
+        const float start = CameraViewFar / scale * (0.5f - 0.2f * eyes);
         if (worldId == 7) {
             const float water[3] = {0.02f, 0.16f, 0.24f};
-            // Azul (el que menos se absorbe, x1.2) al 10 % en el borde.
-            Gfx::Atmosphere(2, water, 1.9f / (end - 300.0f) * amount, 300.0f);
+            // En primera persona el agua oscurece desde cerca; de afuera, recién detrás
+            // del héroe.  Azul (el que menos se absorbe, x1.2) al 10 % en el borde.
+            const float from = start + (300.0f - start) * eyes;
+            Gfx::Atmosphere(2, water, 1.9f / (end - from) * amount, from, amount);
         } else {
             // El color de fondo del mapa (la niebla del server no está activa acá);
             // con cielo, el del horizonte, así el terreno lejano se funde con él.
             float background[3] = {cr, cg, cb};
             if (sky) std::memcpy(background, lightLook.horizon, sizeof(background));
-            // exp(-x^2): x = 2 (2 %) en el borde.
-            Gfx::Atmosphere(1, background, 2.0f / (end - start) * amount, start);
+            // exp(-x^2): x = 2 (2 %) en el borde.  Icarus no tiene suelo: ahí se ve el
+            // fondo de siempre, con las nubes translúcidas encima.
+            Gfx::Atmosphere(1, background, 2.0f / (end - start) * amount, start, worldId == MAP_ICARUS ? 0.0f : amount);
         }
     }
     if (sky) {
@@ -687,6 +688,7 @@ void Render_Scene3D(void)
         skyLook.clouds = lightLook.clouds;
         skyLook.rain = lightLook.rain;
         skyLook.time = effectTime;
+        skyLook.weight = amount;
         Gfx::Sky(skyLook);
     }
     Gfx::EndShadowScene();                       // los sprites no usan la vista de la cámara
