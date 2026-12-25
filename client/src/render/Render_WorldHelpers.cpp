@@ -943,6 +943,11 @@ void __cdecl EffectPool_RenderAll(void)
 
         WORD type = *((WORD*)v0 - 19);
 
+        // DESVIACION: el escudo del héroe sale en su cuerpo con cada golpe que recibe; en
+        // primera persona sería un destello en toda la pantalla.
+        if ((type == MODEL_MAGIC_CAPSULE2 || type == 225) && FirstPerson::Inside()
+            && (intptr_t)AsObject(v0 - 10)->Owner == (intptr_t)Hero) continue;
+
         // Type 259: timed alpha entity (counter ramps from 0 to 10).
         if (type == 259) {
             int counter = *((int*)v0 + 14);

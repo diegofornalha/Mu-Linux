@@ -329,6 +329,18 @@ void Targets()
     Require(TargetCost(5, 0, 90) < TargetCost(0, 5, 90) || TargetCost(0, 5, 90) < 0, "no gira con la vista");
 }
 
+// Lo que nace en el héroe y se aleja no se ve pegado a los ojos, y aparece sin saltos.
+void Effects()
+{
+    float last = 0.0f;
+    Require(FirstPersonLook::Shown(0) == 0 && FirstPersonLook::Shown(400) == 1, "tapa la vista, o no se ve");
+    for (float d = 0; d <= 400; d += 10) {
+        const float shown = FirstPersonLook::Shown(d);
+        Require(shown >= last && shown - last <= 0.11f, "aparece de golpe");
+        last = shown;
+    }
+}
+
 int main()
 {
     const int rounds = EnterAndLeave();
@@ -336,7 +348,8 @@ int main()
     Interruptions();
     Mouse();
     Targets();
-    std::printf("FirstPerson: %d entradas y salidas con la cámara de siempre intacta, vista, mouse y objetivos OK\n", rounds);
+    Effects();
+    std::printf("FirstPerson: %d entradas y salidas con la cámara de siempre intacta, vista, mouse, objetivos y efectos OK\n", rounds);
 }
 '''
 
