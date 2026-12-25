@@ -1008,9 +1008,12 @@ void __cdecl EffectPool_RenderAll(void)
         // avance del efecto (v0[38..40]), iluminando el terreno en cada paso.
         if (type > 1209 && type <= 1212) {
             float xf = v0[-6], yf = v0[-5], zf = v0[-4];
+            // DESVIACION: en primera persona se mira a lo largo del rayo.
+            const float left = FirstPerson::BeamLeft(v0 - 6, v0 + 38);
+            float light[3] = { v0[48] * left, v0[49] * left, v0[50] * left };
             for (int n = 0; n < 30; ++n) {
                 float pos[3] = { xf, yf, zf };
-                CreateSprite(BITMAP_SPARK + 1, pos, v0[-7], v0 + 48,
+                CreateSprite(BITMAP_SPARK + 1, pos, v0[-7], light,
                              (intptr_t)(v0 - 10), 0.0f, 0);
                 xf += v0[38];
                 yf += v0[39];

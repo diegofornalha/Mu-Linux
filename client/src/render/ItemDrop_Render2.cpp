@@ -279,10 +279,15 @@ void RenderParticles(void)
                 break;
             } // switch
 
+            // DESVIACION: en primera persona, un brillo grande se apaga al llegar a los
+            // ojos.  Las de textura con alfa son figuras, no luz.
+            float *light = pt.Light;
+            if (((char *)&DAT_083a7cc8)[iVar2] == '\x03')
+                light = FirstPerson::DimGlow(light, pt.Position, fVar13 > fVar14 ? fVar13 : fVar14);
             RenderSprite_0(uVar3,
                          pt.Position,  // world pos
                          fVar13, fVar14,
-                         pt.Light,     // uv_base
+                         light,        // uv_base
                          fVar15, fVar16, fVar17, fVar18, fVar19);
         }
 

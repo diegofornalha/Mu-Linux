@@ -22,6 +22,12 @@ bool Inside();
 bool HidesGlow(const void* owner, const float* position);
 // Lo más que puede brillar un efecto con el centro ahí (FirstPersonLook.h): 0, no se ve.
 float LightLimit(const float* position, bool leaves);
+// Un brillo grande (del ancho `size`) pierde luz al acercarse a los ojos.  Devuelve la
+// que hay que usar: la misma, o una copia que vale hasta la próxima llamada.
+float* DimGlow(float* light, const float* position, float size);
+// Cuánto les queda a los de un rayo que sale de `from` y avanza de a `step`: visto de
+// punta, como el del héroe, se suman todos.
+float BeamLeft(const float* from, const float* step);
 // El mouse mira: MouseX/MouseY están en la mira.
 bool Aiming();
 // Cuánto de la cámara es la de los ojos, 0..1, en el cuadro que se dibuja.

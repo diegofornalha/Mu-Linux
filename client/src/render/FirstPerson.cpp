@@ -127,6 +127,26 @@ float FirstPerson::LightLimit(const float* position, bool leaves)
     return FirstPersonLook::LightLimit(sqrtf(dx * dx + dy * dy), leaves);
 }
 
+float* FirstPerson::DimGlow(float* light, const float* position, float size)
+{
+    if (!Inside()) return light;
+    const float dx = position[0] - CameraPosition[0], dy = position[1] - CameraPosition[1], dz = position[2] - CameraPosition[2];
+    const float peak = fmaxf(light[0], fmaxf(light[1], light[2]));
+    const float left = GlowLeft(sqrtf(dx * dx + dy * dy + dz * dz), size, peak);
+    if (left >= 1.0f) return light;
+    static float dimmed[3];
+    for (int i = 0; i < 3; ++i) dimmed[i] = light[i] * left;
+    return dimmed;
+}
+
+float FirstPerson::BeamLeft(const float* from, const float* step)
+{
+    if (!Inside()) return 1.0f;
+    // El punto de la mitad: el rayo son 30 brillos.
+    return FirstPersonLook::BeamLeft(from[0] + step[0] * 15.0f - CameraPosition[0], from[1] + step[1] * 15.0f - CameraPosition[1],
+                                     from[2] + step[2] * 15.0f - CameraPosition[2], step[0], step[1], step[2]);
+}
+
 bool FirstPerson::PlaceOwnNumber(float* position)
 {
     if (!Inside() || !Hero) return false;

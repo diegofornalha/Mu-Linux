@@ -138,9 +138,14 @@ void __cdecl Render_DrawSprite(const OBJECT* object)
   }
   fVar1 *= *(float *)(param_1 + 0xc);
   iVar2 = *(short *)(param_1 + 2) * TEXTURE_STRIDE;
+  const float width = fVar1 * *(float *)((char*)&DAT_083a7cc0 + iVar2), height = fVar1 * *(float *)((char*)&DAT_083a7cc4 + iVar2);
+  // DESVIACION: en primera persona, un brillo grande se apaga al llegar a los ojos.
+  // Los de blend 2 son figuras, no luz.
+  float* light = (float *)(param_1 + 0xe8);
+  if (*(const int*)(param_1 + 4) != 2)
+      light = FirstPerson::DimGlow(light, (const float *)(param_1 + 0x10), width > height ? width : height);
   RenderSprite_0((int)*(short *)(param_1 + 2),(float *)(param_1 + 0x10),
-               fVar1 * *(float *)((char*)&DAT_083a7cc0 + iVar2),fVar1 * *(float *)((char*)&DAT_083a7cc4 + iVar2),
-               (float *)(param_1 + 0xe8),*(float *)(param_1 + 0x24),0.0,0.0,1.0,1.0);
+               width,height,light,*(float *)(param_1 + 0x24),0.0,0.0,1.0,1.0);
   return;
 }
 

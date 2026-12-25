@@ -344,6 +344,35 @@ void Effects()
     }
 }
 
+// Un brillo pegado a los ojos no tapa la vista; lejos, o si es chico, queda como siempre.
+void Glows()
+{
+    using namespace FirstPersonLook;
+    Require(GlowLeft(0, 256, 1) == 0 && GlowLeft(100, 256, 1) == 0, "un brillo tapa la vista");
+    Require(GlowLeft(640, 256, 4) == 1 && GlowLeft(200, 64, 1) == 1 && GlowLeft(10, 0, 1) == 1, "uno lejano o chico pierde luz");
+    Require(GlowLeft(300, 256, 1) > 0.25f, "la explosión del monstruo de al lado no se ve");
+    for (float peak : { 0.5f, 1.0f, 4.0f })
+        for (float d = 0; d < 800; d += 10) {
+            const float now = GlowLeft(d, 256, peak) * peak, next = GlowLeft(d + 10, 256, peak) * peak;
+            Require(next >= now && next - now < peak * 0.08f + 0.01f, "aparece de golpe");
+            Require(d > 256 || now < 0.45f, "uno que brilla de más tapa la vista");
+        }
+    // De costado el rayo es el de siempre; de punta, los 30 brillos de 512 (uno cada 50)
+    // dejan ver lo que hay alrededor.
+    Require(BeamLeft(600, 0, 0, 0, 50, 0) == 1 && BeamLeft(0, 0, 0, 0, 50, 0) == 1, "de costado pierde luz");
+    auto light = [](float degrees) {
+        float sum = 0;
+        for (int n = 0; n < 30; ++n) {
+            const float ahead = 90.0f + 50.0f * n;
+            if (ahead * std::tan(degrees * 0.017453292f) < 512 * 0.3f)
+                sum += GlowLeft(std::sqrt(ahead * ahead + 50 * 50), 512, 1) * BeamLeft(0, 840, -50, 0, 50, 0);
+        }
+        return sum;
+    };
+    Require(light(1) > 2, "el rayo se pierde");
+    Require(light(20) < 0.2f, "el rayo tapa la vista");
+}
+
 int main()
 {
     const int rounds = EnterAndLeave();
@@ -352,6 +381,7 @@ int main()
     Mouse();
     Targets();
     Effects();
+    Glows();
     std::printf("FirstPerson: %d entradas y salidas con la cámara de siempre intacta, vista, mouse, objetivos y efectos OK\n", rounds);
 }
 '''

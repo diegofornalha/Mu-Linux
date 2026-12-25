@@ -28,6 +28,27 @@ inline float LightLimit(float distance, bool leaves)
     const float around = distance <= 150.0f ? 0.3f : distance < 300.0f ? 0.3f + (distance - 150.0f) * 0.018f : 1000.0f;
     return leaves && shown < around ? shown : around;
 }
+// Cuánto le queda de luz a un brillo (un cuadrado que siempre mira a la cámara) de ese
+// ancho a esa distancia: de arriba ninguno pasa de un tercio del alto de la pantalla, y
+// pegado a los ojos la llenaría.  Al que brilla de más (peak; el anillo del Blast, cuatro
+// veces) le queda menos.
+inline float GlowLeft(float distance, float size, float peak)
+{
+    if (distance >= size * 2.5f) return 1.0f;
+    const float left = (distance - size * 0.4f) / (size * 2.1f);
+    if (left <= 0.0f) return 0.0f;
+    const float limit = 1.0f / (1.0f - left);
+    return peak > limit ? left * limit / peak : left;
+}
+// Y a cada brillo de los que forman un rayo: visto de punta se suman todos en el mismo
+// lugar.  dx, dy, dz: de los ojos a un punto del rayo; x, y, z: hacia dónde va.
+inline float BeamLeft(float dx, float dy, float dz, float x, float y, float z)
+{
+    const float both = (dx * dx + dy * dy + dz * dz) * (x * x + y * y + z * z);
+    if (both <= 0.0f) return 1.0f;
+    const float dot = dx * x + dy * y + dz * z, along = dot * dot / both;
+    return 1.0f - 0.65f * along * along;
+}
 
 // CameraAngle[0]: 0 mira derecho hacia abajo y -90 al horizonte.
 inline float Pitch(float down) { return down - 90.0f; }
