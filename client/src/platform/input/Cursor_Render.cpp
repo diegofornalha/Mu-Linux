@@ -42,7 +42,7 @@ void Hint_Render(int y, const char* hint)
     HGDIOBJ oldFont = gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_NORMAL));
     EnableAlphaTest(true);
     Gfx::Color4f(1.0f, 1.0f, 1.0f, 1.0f);
-    m_dwBackColor = 0xA0000000u;
+    m_dwBackColor = 0xD0000000u;    // puede quedar encima de un mensaje del sistema
     m_dwTextColor = 0xFFFFFFFFu;
     RenderCenteredText(320, y, hint);
     m_dwBackColor = back;

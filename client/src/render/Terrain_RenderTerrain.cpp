@@ -24,6 +24,7 @@ void Terrain_EndBatch();
 #include "game/item/ItemDefines.h"
 #include "game/item/RightClickMove.h"
 #include "app/config/UserSettings.h"
+#include "render/Camera.h"
 #include "render/Camera3D.h"
 #include "render/FirstPerson.h"
 #include "game/core/MapManager.h"
@@ -230,7 +231,7 @@ static void CreateFrustrum2D_Eye(bool eyes)
     const float aheadX = sinf(yaw), aheadY = cosf(yaw);       // la derecha es (aheadY, -aheadX)
     const float topX = DAT_07eab1c8 - DAT_07eab1bc, topY = DAT_07eab1cc - DAT_07eab1c0, topZ = DAT_07eab1d0 - DAT_07eab1c4;
     const float spread = sqrtf(topX * topX + topY * topY + topZ * topZ) * 0.5f / (CameraViewFar * 0.9f);
-    float reach = CameraViewFar * 0.85f + 400.0f;
+    float reach = Camera_FogEnd() + 400.0f;
     if (eyes && down > 40.0f) reach = (std::min)(reach, 750.0f / tanf((down - 30.0f) * 0.017453292f));
     const float behind = 800.0f, wide = reach * spread * 1.25f + 400.0f;
     const float frontX = FrustrumVertex + aheadX * reach, frontY = DAT_07eab1b4 + aheadY * reach;

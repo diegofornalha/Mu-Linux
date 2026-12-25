@@ -4,6 +4,7 @@
 #include "render/Camera3D.h"
 #include "render/CameraTour.h"
 #include "render/FirstPerson.h"
+#include "app/config/OptionTable.h"
 #include "app/config/UserSettings.h"
 #include "app/core/Window.h"
 #include "assets/text/ClientText.h"
@@ -19,7 +20,8 @@ constexpr int ReleaseTicks = 3;
 // el tick siguiente.
 constexpr int TapTicks = 4;
 constexpr int NoticeTicks = 100;     // 4 s
-constexpr int NoticeVersion = 3;     // el último aviso: 1, WASD; 2, las flechas giran; 3, el paseo
+// El último aviso que hay.  Con otro número la opción no se guarda, y se repetiría.
+constexpr int NoticeVersion = UserOptionTable::kControlsNotice.max;
 
 int  s_x = 0, s_y = 0;           // dirección que vale ahora
 int  s_releasing = 0;

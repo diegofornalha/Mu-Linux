@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """El paseo: la cámara recorre el mapa, el héroe se queda, y al volver todo está igual.
 
-Compila src/render/CameraTour.cpp, src/render/Camera3D.cpp y la MoveMainCamera de
-producción; el mapa, el héroe, su vida, la barra de pociones y las teclas son dobles.
+Compila src/render/CameraTour.cpp, src/render/Camera3D.cpp, la MoveMainCamera y la cuenta
+del mapa a la pantalla de producción; el mapa, el héroe, su vida, la barra de pociones y
+las teclas son dobles.
 """
 import argparse
 from pathlib import Path
 import tempfile
 
 from CameraView import FIRST_PERSON, camera, plain
-from SceneObjectPointer import build_and_run
+from SceneObjectPointer import build_and_run, function, read_source
 
 SERVICES = r'''
 #ifndef VK_SHIFT
@@ -36,6 +37,11 @@ namespace Platform
 struct IInput { std::int16_t KeyState(int key) { Require(key == VK_SHIFT, "lee otra tecla"); return (std::int16_t)(shift ? 0x8000 : 0); } };
 IInput& GetInput() { static IInput input; return input; }
 }
+'''
+
+SCREEN = r'''
+float CameraMatrix[12];
+float ViewportCenterX = 320.0f, ViewportCenterY = 240.0f, PerspectiveX = 0.001f, PerspectiveY = 0.001f;
 '''
 
 MAIN = r'''
@@ -379,6 +385,27 @@ void Around()
     Require(std::memcmp(stands.at, hero, 12) == 0 && Flat(tour.at, hero) > 1000.0f, "el héroe no vuelve a su lugar");
 }
 
+// De lejos, los que quedaron con el héroe se pierden en la niebla: su nombre y su barra de
+// vida no quedan flotando.
+void Names()
+{
+    // Los ojos en el origen y mirando hacia -z, como la cámara del dibujo.
+    CameraMatrix[0] = CameraMatrix[5] = CameraMatrix[10] = 1.0f;
+    const auto shown = [](float ahead) { float at[3] = { 0.0f, 0.0f, -ahead }; int x, y; Camera_ProjectWorldToScreen(at, &x, &y); return x == 160 && y == 120; };
+    Open(CameraView::Far);
+    Require(shown(100.0f) && shown(CameraViewFar - 1.0f) && !shown(CameraViewFar + 1.0f) && !shown(-100.0f), "lo que no se dibuja tiene nombre");
+    SceneFlag = 4; Require(shown(90000.0f) && !shown(-100.0f), "faltan nombres al elegir personaje"); SceneFlag = 5;
+    float last = CameraViewFar;
+    for (int i = 0; i < 80; ++i) {
+        gCamera3D.TurnByMouse({ 0.0f, -0.5f });
+        Step();
+        const float fog = CameraViewFar * (1.0f - 0.15f * gCamera3D.HorizonWeight());
+        Require(shown(fog - 1.0f) && !shown(fog + 1.0f) && std::fabs(fog - last) < 150.0f, "la niebla no tapa los nombres");
+        last = fog;
+    }
+    Require(gCamera3D.HorizonWeight() == 1.0f && last == Camera_FogEnd() && last < CameraViewFar, "la prueba no llegó al horizonte");
+}
+
 int main()
 {
     Key();
@@ -389,8 +416,9 @@ int main()
     Jumps();
     Frames();
     Around();
+    Names();
     std::printf("CameraTour: la Q y la poción, %d pasos sobre lomas y barrancos, 400 vueltas (%d ms como mucho), lo que lo termina, "
-                "el mapa, los cuadros y lo que lo rodea OK\n", ground, back * 40);
+                "el mapa, los cuadros, lo que lo rodea y los nombres en la niebla OK\n", ground, back * 40);
 }
 '''
 
@@ -400,8 +428,12 @@ def main():
     parser.add_argument("--architecture", choices=("Win32", "x64"), default="x64")
     parser.add_argument("--generator")
     args = parser.parse_args()
+    projection = read_source("src/render/Camera.cpp")
     source = (camera(FIRST_PERSON, SERVICES + plain("src/render/CameraTour.h"))
-              + plain("src/render/CameraTour.cpp") + MAIN)
+              + plain("src/render/CameraTour.cpp") + SCREEN
+              + function(read_source("src/game/math/Math_3D.cpp"), "Vector_Transform")
+              + "".join(function(projection, name) + "\n" for name in ("Camera_FogWeight", "Camera_FogEnd", "Camera_ProjectWorldToScreen"))
+              + MAIN)
     with tempfile.TemporaryDirectory(prefix="mu-camera-tour-") as temp:
         print(build_and_run(Path(temp) / "current", source, args), end="")
 

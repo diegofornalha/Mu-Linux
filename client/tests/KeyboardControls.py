@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Teclado: WASD camina o lleva el paseo, y con la X los botones del mouse pelean.
 
-Compila src/game/core/KeyboardControls.cpp de producción; las teclas, las opciones, la
-cámara y el chat son dobles.
+Compila src/game/core/KeyboardControls.cpp de producción, con la tabla de opciones de
+verdad; las teclas, lo guardado, la cámara y el chat son dobles.
 """
 import argparse
 from pathlib import Path
@@ -24,7 +24,8 @@ void Require(bool ok, const char* what) { if (!ok) { std::printf("FALLA: %s\n", 
 enum { VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_LEFT = 0x25, VK_UP, VK_RIGHT, VK_DOWN };
 enum { WALK_BOTH, WALK_KEYBOARD, WALK_MOUSE };
 struct { int mode = WALK_BOTH, seen = 0; int GetWalkMode() const { return mode; }
-         int GetControlsNotice() const { return seen; } void SetControlsNotice(int version) { seen = version; } } gUserSettings;
+         int GetControlsNotice() const { return seen; }
+         void SetControlsNotice(int version) { if (UserOptionTable::InRange(UserOptionTable::kControlsNotice, version)) seen = version; } } gUserSettings;
 struct { bool touch = false; bool IsTouchHud() const { return touch; } } gWindow;
 int SelectedNpc = -1, SelectedItem = -1, SelectedOperate = -1;
 bool aiming, first, skillOn;
@@ -206,7 +207,7 @@ def main():
     parser.add_argument("--architecture", choices=("Win32", "x64"), default="x64")
     parser.add_argument("--generator")
     args = parser.parse_args()
-    source = (SERVICES + plain("src/game/core/KeyboardControls.h") + plain("src/game/core/KeyboardControls.cpp") + MAIN)
+    source = (plain("src/app/config/OptionTable.h") + SERVICES + plain("src/game/core/KeyboardControls.h") + plain("src/game/core/KeyboardControls.cpp") + MAIN)
     with tempfile.TemporaryDirectory(prefix="mu-keyboard-") as temp:
         print(build_and_run(Path(temp) / "current", source, args), end="")
 

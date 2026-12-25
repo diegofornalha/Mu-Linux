@@ -57,7 +57,7 @@ float RequestTerrainHeight(float x, float y)
 }
 struct { int map; int GetCurrentMap() const { return map; } } gMapManager;
 struct { bool wide = true, touch = false; bool IsWide() const { return wide; } bool IsTouchHud() const { return touch; }
-         int GetHeight() const { return 960; } } gWindow;
+         int GetHeight() const { return 960; } int UiXFromPixel(int pixel) const { return pixel / 2; } } gWindow;
 enum { ANTILAG_INTERFACE };
 bool inEvent = false;   // en un aviso del navegador, con el juego en pausa
 int saves = 0;
@@ -124,6 +124,7 @@ namespace FirstPerson
 void BeginStep() { ++begun; }
 void EndStep() { ++ended; }
 bool Showing() { return false; }
+float Weight() { return 0.0f; }
 void ToggleMouse() { ++toggled; }
 }
 '''
