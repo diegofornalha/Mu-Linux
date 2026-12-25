@@ -21,13 +21,15 @@ std::vector<unsigned> events;bool antialag;
 unsigned Bits(float f){unsigned u;std::memcpy(&u,&f,4);return std::isnan(f)?0x7fc00000u:u;}
 void Event(unsigned id,std::initializer_list<unsigned> args={}){events.push_back(id);events.insert(events.end(),args.begin(),args.end());}
 void Vec(const float* p,unsigned n){for(unsigned i=0;i<n;++i)events.push_back(Bits(p[i]));}
-struct Settings{bool GetAntilag(int id){Require(id==ANTILAG_SHADOWS);Event(1,{unsigned(antialag)});return antialag;}}gUserSettings;
+struct Settings{bool GetAntilag(int id){Require(id==ANTILAG_SHADOWS);Event(1,{unsigned(antialag)});return antialag;}int brightness=0;int GetBrightness()const{return brightness;}}gUserSettings;
 unsigned randomCalls;const int randomValues[]={0,1,2,10,12,24,50,100,32767,13,37,60};
 int Random(unsigned n){return randomValues[n%12];}
 int _rand(){int v=Random(randomCalls++);Event(2,{unsigned(v)});return v;}
 float* CreateEffect(int type,float* pos,float* angle,float* light,float* p4,float* p5,float* p6,float* p7,byte flag){Require(!p4&&!p5&&uintptr_t(p6)==0xffffffffu&&!p7&&!flag);Require(reinterpret_cast<BYTE*>(pos)>=worldData&&reinterpret_cast<BYTE*>(pos)+12<=worldData+540128);auto offset=unsigned((reinterpret_cast<BYTE*>(pos)-worldData)/12);Event(3,{unsigned(type),offset});Vec(pos,3);Vec(angle,3);Vec(light,3);return nullptr;}
 // Con el mapa de sombras apagado BMD__RenderBodyShadow sigue por la sombra proyectada de siempre.
-namespace Gfx{bool ShadowMaps(){return false;}}
+// Con la claridad prendida pide la translúcida, y si no hay cómo, queda la de siempre.
+bool translucentAllowed;
+namespace Gfx{bool ShadowMaps(){return false;}bool BeginFlatShadow(float opacity){Event(16,{Bits(opacity)});return translucentAllowed;}void EndFlatShadow(){Require(translucentAllowed);Event(17);}}
 namespace BMDDevice{
 void Select(const PassState& s){Event(4,{unsigned(s.pass),s.flags,unsigned(s.textureSlot),unsigned(s.alpha)});}
 void BeginModel(){Event(5);}void EndModel(){Event(6);}
@@ -82,14 +84,14 @@ std::uint64_t Run(BYTE* modelMem,BYTE* tables,BYTE* data){std::uint64_t digest=1
   }
   BMD__RenderMeshEffect(subject,requestedMesh,effect);Require(events==expected&&randomCalls==expectedRandom);
   for(unsigned v:events)Hash(digest,v);events.clear();expected.clear();
-  antialag=trial%29==0;MeshDraw::residentEnabled=trial%3!=0;topologyAllowed=trial%7!=0;residentAllowed=trial%11!=0;drawAllowed=trial%13!=0;minimumIndex=trial%17==0?-1:0;maximumIndex=trial%19==0?4:3;
+  gUserSettings.brightness=int(trial%4);translucentAllowed=trial%5!=0;antialag=trial%29==0;MeshDraw::residentEnabled=trial%3!=0;topologyAllowed=trial%7!=0;residentAllowed=trial%11!=0;drawAllowed=trial%13!=0;minimumIndex=trial%17==0?-1:0;maximumIndex=trial%19==0?4:3;
   const int excludedTextures[]={-1,0,2,4};const int exclude=excludedTextures[(trial/17)%4],hidden=int((trial/23)%5)-1;
   GoldEvent(expected,1,{unsigned(antialag)});
-  if(!antialag&&subject->NumMeshs!=0){GoldEvent(expected,4,{unsigned(BMDDevice::Pass::Shadow),0,0,0});GoldEvent(expected,5);
+  if(!antialag&&subject->NumMeshs!=0){GoldEvent(expected,4,{unsigned(BMDDevice::Pass::Shadow),0,0,0});if(trial%4)GoldEvent(expected,16,{Bits(.4f)});GoldEvent(expected,5);
    for(int m=0;m<subject->NumMeshs;++m){if(m==hidden||polyCounts[m]<=0||textureFields[m]==exclude)continue;bool accepted=false;
     if(MeshDraw::residentEnabled&&meshData[m].VertexCount>0){GoldEvent(expected,12,{unsigned(m)});if(topologyAllowed&&minimumIndex>=0&&maximumIndex<meshData[m].VertexCount){GoldEvent(expected,13,{unsigned(m)});if(residentAllowed){GoldEvent(expected,14);GoldEvent(expected,15,{unsigned(m)});GoldVec(expected,origin.data(),3);if(drawAllowed){accepted=true;++activeResidents;}}}}
     if(accepted)continue;++activeFallbacks;GoldEvent(expected,7);for(const auto& face:faces[m])for(unsigned vertex:face){auto p=Position(unsigned(m),vertex,trial);const float dx=p[0]-origin[0],dy=p[1]-origin[1],dz=p[2]-origin[2];float shadow[]={dx+(dx+2000.f)*dz/(dz-4000.f)+origin[0],dy+origin[1],origin[2]+5.f};GoldEvent(expected,9);GoldVec(expected,shadow,3);}GoldEvent(expected,8);
-   }GoldEvent(expected,6);GoldEvent(expected,4,{unsigned(BMDDevice::Pass::ShadowExit),0,0,0});
+   }GoldEvent(expected,6);if(trial%4&&trial%5)GoldEvent(expected,17);GoldEvent(expected,4,{unsigned(BMDDevice::Pass::ShadowExit),0,0,0});
   }
   BMD__RenderBodyShadow(subject,exclude,hidden);Require(events==expected);
   Require(std::memcmp(modelMem,beforeModel.data(),beforeModel.size())==0&&std::memcmp(tables,beforeTables.data(),beforeTables.size())==0&&std::memcmp(data,beforeData.data(),beforeData.size())==0);for(unsigned v:events)Hash(digest,v);

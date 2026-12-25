@@ -217,4 +217,5 @@ tests/DirectWalk.py --generator Ninja
 tests/CameraView.py --generator Ninja
 tests/CameraTour.py --generator Ninja
 tests/FirstPerson.py --generator Ninja
+tests/ScreenCulling.py --generator Ninja
 tests/KeyboardControls.py --generator Ninja

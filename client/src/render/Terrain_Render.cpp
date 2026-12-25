@@ -53,7 +53,7 @@ Look LookAt(const OBJECT& object, bool shadows)
     float at[3] = { object.Position[0], object.Position[1], object.Position[2] };
     const float dx = at[0] - CameraPosition[0], dy = at[1] - CameraPosition[1], dz = at[2] - CameraPosition[2];
     const float distance = sqrtf(dx * dx + dy * dy + dz * dz);
-    look.noticed = distance <= radius || radius * Camera_Seen(distance) >= distance * 0.003f;
+    look.noticed = distance <= radius || radius * Camera_Seen(distance) >= distance * 0.0015f;
     // La luz cae en 1:2: la sombra de lo que está a `radius` del pie llega a 1.12 veces.
     look.onScreen = (Frustum_TestSphere(at, (shadows ? radius * 1.25f : radius) + 150.0f) & 0xff) != 0;
     look.shades = DrawDistance::FromHero(at[0], at[1]) < ShadowLight::Radius * 1.5f + radius;
