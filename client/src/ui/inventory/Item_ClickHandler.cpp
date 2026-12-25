@@ -58,6 +58,7 @@
 #include "functions.h"
 #include "structs.h"
 #include "net/Net.h"
+#include "game/core/KeyboardControls.h"
 #include "platform/PlatformHeaders.h"
 
 
@@ -1080,17 +1081,11 @@ void __cdecl InventoryGrid_Tick(char* origin_x, int origin_y, short* inv_base,
             // ── BRANCH F: Ctrl + Q/W/E → hotkey assignment ─────────────────
             // Per líneas 989-1009 de IDA. Guarda el tipo de item en la tabla de 3 slots
             // table at dword_559C60[0..2].
-            SHORT ctrl = Platform::GetInput().KeyState(0x11);   // VK_CONTROL
-#ifdef __EMSCRIPTEN__
-            // DESVIACION (versión web): fuera de pantalla completa Ctrl+W cierra
-            // la pestaña; ahí también vale Shift+Q/W/E.
-            ctrl |= Platform::GetInput().KeyState(0x10);       // VK_SHIFT
-#endif
-            if ((char)((unsigned short)ctrl >> 8) == (char)0x80) {
+            if (KeyboardControls::AssigningPotion()) {
                 int hk = -1;
-                if (PressKey(0x51))      hk = 0;   // Q
-                else if (PressKey(0x57)) hk = 1;   // W
-                else if (PressKey(0x45)) hk = 2;   // E
+                if (PressKey(KeyboardControls::PotionKey(0)))      hk = 0;   // Q
+                else if (PressKey(KeyboardControls::PotionKey(1))) hk = 1;   // W (o R)
+                else if (PressKey(KeyboardControls::PotionKey(2))) hk = 2;   // E
                 if (hk >= 0) {
                     short tt = *(short*)(uintptr_t)CheckInventory;
                     // dword_559C60[3] is contiguous (Q/W/E hotkey ring).

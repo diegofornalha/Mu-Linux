@@ -28,6 +28,9 @@
 # DESVIACION (Fase 4, pantalla ancha; DLL CWideScreen WDecorOld): cabezas de dragón
 # que reemplazan a las de Menu04 en las esquinas de la barra.
 1520 = ["Interface/WDecorOld.tga", "nearest", "clamp"]
+# DESVIACION: caminando con WASD la segunda poción va con la R (KeyboardControls.h).
+# Es el pedazo de Menu01_new de 16x16 en (230, 32), con la otra letra.
+1528 = ["Interface/Menu01_key_r.jpg", "nearest", "clamp"]
 234 = ["Interface/Menu_Red.jpg", "nearest", "clamp"]
 235 = ["Interface/Menu_Blue.jpg", "nearest", "clamp"]
 236 = ["Interface/Menu_Party.jpg", "nearest", "clamp"]

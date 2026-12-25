@@ -85,6 +85,8 @@ set(MU_SOURCES
     src/game/core/Game_MainLoop.cpp
     src/game/core/HeroVitals.cpp
     src/game/core/AutoWalk.cpp
+    src/game/core/DirectWalk.cpp
+    src/game/core/KeyboardControls.cpp
     src/game/core/Player_InputTick.cpp
     src/render/Render_Frame.cpp
     src/net/Net_Process.cpp
@@ -539,6 +541,10 @@ set(MU_HEADERS
     src/app/core/DataPrefetch.h
     src/ui/MiniMap.h
     src/render/Camera3D.h
+    src/render/CameraView.h
+    src/game/core/DirectWalk.h
+    src/game/core/KeyboardControls.h
+    src/game/core/WalkDirection.h
     src/ui/OptionsMenu.h
     src/ui/StatPointButtons.h
     src/ui/MoveList.h

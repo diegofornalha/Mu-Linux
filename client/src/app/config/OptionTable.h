@@ -55,6 +55,16 @@ constexpr IntOption kMusicLevel{ "Sound", "MusicLevel", 0, 9, 6 };
 // teclado, el mando no se lee), 2 joystick (interfaz clásica + mando), 3
 // táctil (interfaz táctil de la página + mando; sólo en el cliente web).
 constexpr IntOption kControlMode{ "Input", "ControlMode", 0, 3, 0 };
+// [Input] WalkMode: 0 mouse y teclado (WASD y flechas), 1 sólo teclado (el
+// click al piso no camina), 2 sólo mouse, como el 0.97k.
+constexpr IntOption kWalkMode{ "Input", "WalkMode", 0, 2, 0 };
+// 1: el aviso de los controles nuevos ya se mostró en el chat.
+constexpr IntOption kControlsNotice{ "Input", "ControlsNotice", 0, 1, 0 };
+
+// [Camera] View: 0 normal (la del 0.97k), 1 cerca, 2 lejos.  Zoom: distancia en
+// porcentaje de la normal; si no corresponde a View manda View.
+constexpr IntOption kCameraView{ "Camera", "View", 0, 2, 0 };
+constexpr IntOption kCameraZoom{ "Camera", "Zoom", 40, 170, 100 };
 
 // [MiniMap] (defaults del DLL)
 constexpr IntOption kMiniMapAlpha{ "MiniMap", "Alpha", 3, 10, 10 };

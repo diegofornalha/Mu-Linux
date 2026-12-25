@@ -137,6 +137,10 @@ void CUserSettings::Load(const char* iniPath)
     m_MountAsPet = ReadOption(Opt::kMountAsPet, iniPath) != 0;
     m_ControlMode = ReadOption(Opt::kControlMode, iniPath);
     Platform::GetInput().SetGamepadEnabled(GetEffectiveControlMode() != CONTROL_CLASSIC);
+    m_WalkMode = ReadOption(Opt::kWalkMode, iniPath);
+    m_ControlsNoticeShown = ReadOption(Opt::kControlsNotice, iniPath) != 0;
+    m_CameraView = ReadOption(Opt::kCameraView, iniPath);
+    m_CameraZoom = ReadOption(Opt::kCameraZoom, iniPath);
     m_DrawDistance = ReadOption(Opt::kDrawDistance, iniPath);
     if (m_Resolution < -1 || m_Resolution >= MAX_USER_RESOLUTION) {
         char line[96];
@@ -341,6 +345,28 @@ void CUserSettings::SetControlMode(int mode)
     m_ControlMode = mode;
     SaveInt(Opt::kControlMode.section, Opt::kControlMode.key, mode);
     Platform::GetInput().SetGamepadEnabled(GetEffectiveControlMode() != CONTROL_CLASSIC);
+}
+
+void CUserSettings::SetWalkMode(int mode)
+{
+    if (!Opt::InRange(Opt::kWalkMode, mode)) return;
+    m_WalkMode = mode;
+    SaveInt(Opt::kWalkMode.section, Opt::kWalkMode.key, mode);
+}
+
+void CUserSettings::SetControlsNoticeShown()
+{
+    m_ControlsNoticeShown = true;
+    SaveInt(Opt::kControlsNotice.section, Opt::kControlsNotice.key, 1);
+}
+
+void CUserSettings::SetCamera(int view, int zoom)
+{
+    if (!Opt::InRange(Opt::kCameraView, view) || !Opt::InRange(Opt::kCameraZoom, zoom)) return;
+    m_CameraView = view;
+    m_CameraZoom = zoom;
+    SaveInt(Opt::kCameraView.section, Opt::kCameraView.key, view);
+    SaveInt(Opt::kCameraZoom.section, Opt::kCameraZoom.key, zoom);
 }
 
 int CUserSettings::GetEffectiveControlMode() const

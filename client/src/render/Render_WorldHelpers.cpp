@@ -1144,16 +1144,18 @@ bool __cdecl MoveMainCamera(void) {
         const float ground = gCamera3D.IsEnabled() ? 1.0f : FarPlaneToGround(*(float*)(Hero + 24) - 150.0f);
         CameraViewFar = normalRange * scale * ground;
         DrawDistance::Set(*(float*)(Hero + 16), *(float*)(Hero + 20), scale > 1.0f ? normalRange * 1.25f : 0.0f);
+        // DESVIACION: cerca, normal o lejos (CameraView.h); en la normal suma 0.
+        const CameraView::Offset view = gCamera3D.StepView();
         CameraDistance = 1000.0f;                    // CameraDistance
         in1[0] = 0.0f;
-        in1[1] = -1000.0f;
+        in1[1] = -1000.0f - view.back;
         in1[2] = 0.0f;
         AngleMatrix(CameraAngle, matrix);
         VectorIRotate(in1, matrix, out);
         CameraPosition[0] = out[0] + *(float*)(Hero + 16);
         CameraPosition[1] = out[1] + *(float*)(Hero + 20);
-        CameraPosition[2] = *(float*)(Hero + 24) + CameraDistance - gCamera3D.GetHeight();
-        CameraAngle[0] = EarthQuake - gCamera3D.GetPitch();       // pitch después de la posición
+        CameraPosition[2] = *(float*)(Hero + 24) + CameraDistance - gCamera3D.GetHeight() + view.up;
+        CameraAngle[0] = EarthQuake - gCamera3D.GetPitch() + view.pitch;       // pitch después de la posición
     }
     if (gMapManager.GetCurrentMap() == MAP_EXILE) {
         float v1 = (float)sin((double)WorldTime * 0.00050000002);

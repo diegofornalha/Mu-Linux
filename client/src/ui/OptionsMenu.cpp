@@ -12,6 +12,7 @@
 #include "platform/Web/WebPage.h"
 #include "platform/IWindow.h"
 #include "assets/data/ContentCatalog.h"
+#include "render/Camera3D.h"
 
 COptionsMenu gOptionsMenu;
 
@@ -258,6 +259,7 @@ void COptionsMenu::Render()
     case PAGE_ANTILAG: RenderAntilag(); break;
     case PAGE_SCREEN: RenderScreen(); break;
     case PAGE_FONT: RenderFont(); break;
+    case PAGE_VIEW: RenderView(); break;
     case PAGE_ADVANCED: RenderAdvanced(); break;
     case PAGE_GRAPHICS: RenderGraphics(); break;
     case PAGE_LIGHTING: RenderLighting(); break;
@@ -277,6 +279,7 @@ bool COptionsMenu::UpdateMouse()
     case PAGE_ANTILAG: return UpdateAntilag();
     case PAGE_SCREEN: return UpdateScreen();
     case PAGE_FONT: return UpdateFont();
+    case PAGE_VIEW: return UpdateView();
     case PAGE_ADVANCED: return UpdateAdvanced();
     case PAGE_GRAPHICS: return UpdateGraphics();
     case PAGE_LIGHTING: return UpdateLighting();
@@ -289,17 +292,24 @@ bool COptionsMenu::UpdateMouse()
 
 // ── Lista principal ─────────────────────────────────────────────────────────
 // Título, una caja por página y Cerrar (GlobalText 385, 919/920/921, 388).
-// DESVIACION: Antilag pasa a Pantalla > Avanzado, junto con las opciones gráficas.
-namespace { const int MainPageText[] = { 919, 920, 921 }; }
+// DESVIACION: Antilag pasa a Pantalla > Avanzado, junto con las opciones gráficas,
+// y se agrega Visión y teclado, que no tiene texto en Text.bmd.
+namespace {
+const char* MainPageText(int index)
+{
+    static const int text[] = { 919, 920, 921 };
+    return index < 3 ? GlobalText[text[index]] : gClientText.Get(ClientTextId::OptionsView);
+}
+}
 
 void COptionsMenu::RenderMain()
 {
     int row = 0;
     RenderBox((float)Layout::X, (float)RowY(row), (float)Layout::Width, (float)Layout::Height, true);
     RenderLabel((float)Layout::X, (float)RowY(row++), (float)Layout::Width, GlobalText[385]);
-    for (int text : MainPageText) {
+    for (int page = PAGE_GENERAL; page < PAGE_COUNT; ++page) {
         RenderBox((float)Layout::X, (float)RowY(row), (float)Layout::Width, (float)Layout::Height);
-        RenderLabel((float)Layout::X, (float)RowY(row++), (float)Layout::Width, GlobalText[text]);
+        RenderLabel((float)Layout::X, (float)RowY(row++), (float)Layout::Width, MainPageText(page - PAGE_GENERAL));
     }
     RenderBox((float)Layout::X, (float)RowY(row), (float)Layout::Width, (float)Layout::Height);
     RenderLabel((float)Layout::X, (float)RowY(row), (float)Layout::Width, GlobalText[388]);
@@ -889,6 +899,52 @@ bool COptionsMenu::UpdateLighting()
     }
     if (!UpdateToggle(RowY(row), clicked)) return false;
     if (clicked) m_Page = PAGE_ADVANCED;
+    return true;
+}
+
+// ── Visión y teclado ────────────────────────────────────────────
+// DESVIACION: la vista de la cámara (CameraView.h) y con qué se camina
+// (KeyboardControls.h).  Con la interfaz táctil el teclado no cuenta.
+void COptionsMenu::RenderView()
+{
+    static const ClientTextId views[CameraView::Count] = {
+        ClientTextId::ViewNormal, ClientTextId::ViewNear, ClientTextId::ViewFar };
+    static const ClientTextId walks[MAX_WALK_MODE] = {
+        ClientTextId::WalkMouseAndKeyboard, ClientTextId::WalkKeyboard, ClientTextId::WalkMouse };
+    int row = 0;
+    char text[96];
+    RenderButton((float)RowY(row++), gClientText.Get(ClientTextId::OptionsView), true);
+    const int view = gCamera3D.GetView();
+    Platform::TextFormatSecure(text, gClientText.Get(ClientTextId::CameraView), gClientText.Get(views[view]));
+    RenderSelector((float)RowY(row++), text, view > 0, view < CameraView::Count - 1);
+    if (!gWindow.IsTouchHud()) {
+        const int walk = gUserSettings.GetWalkMode();
+        Platform::TextFormatSecure(text, gClientText.Get(ClientTextId::WalkMode), gClientText.Get(walks[walk]));
+        RenderSelector((float)RowY(row++), text, walk > 0, walk < MAX_WALK_MODE - 1);
+    }
+    RenderButton((float)RowY(row), GlobalText[925]);
+}
+
+bool COptionsMenu::UpdateView()
+{
+    int row = 1;
+    const int view = gCamera3D.GetView();
+    const int viewStep = UpdateSelector(RowY(row++), view > 0, view < CameraView::Count - 1);
+    if (viewStep != INT_MIN) {
+        if (viewStep) gCamera3D.SetView(view + (viewStep > 0 ? 1 : -1));
+        return true;
+    }
+    if (!gWindow.IsTouchHud()) {
+        const int walk = gUserSettings.GetWalkMode();
+        const int walkStep = UpdateSelector(RowY(row++), walk > 0, walk < MAX_WALK_MODE - 1);
+        if (walkStep != INT_MIN) {
+            if (walkStep) gUserSettings.SetWalkMode(walk + (walkStep > 0 ? 1 : -1));
+            return true;
+        }
+    }
+    bool clicked;
+    if (!UpdateToggle(RowY(row), clicked)) return false;
+    if (clicked) m_Page = PAGE_MAIN;
     return true;
 }
 

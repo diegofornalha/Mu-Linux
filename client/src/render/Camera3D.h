@@ -1,11 +1,17 @@
 #pragma once
-// Camera3D.h — cámara orbital del juego.
+// Camera3D.h — cámara del juego: vistas y cámara orbital.
 //
 // DESVIACION (DLL Camera3D.cpp + Controller.cpp): el 0.97k tiene la cámara
 // fija.  F10 activa la cámara 3D y F11 la vuelve a la posición inicial; con
 // ella activa, arrastrar con el botón del medio la gira (horizontal) y la
 // inclina (vertical), y la rueda cambia el FOV.  MoveMainCamera toma de acá
 // el FOV, la inclinación, la altura y el alcance.
+//
+// DESVIACION: vistas (CameraView.h).  Z pasa a la siguiente (normal, cerca y
+// lejos) y la rueda acerca o aleja de a poco; se guarda en Config.ini.  Se suman
+// a la cámara de arriba, esté o no girada.
+
+#include "render/CameraView.h"
 
 class CCamera3D {
 public:
@@ -25,7 +31,19 @@ public:
     // Alcance del plano lejano; crece al alejar la cámara del suelo.
     float GetViewFar() const;
 
+    // Vista elegida (CameraView::View); con la rueda, la más parecida.
+    int  GetView();
+    void SetView(int view);
+    void NextView();                    // tecla Z, con aviso en pantalla
+    void WheelView(int notches);
+    // Un paso de la transición y lo que se suma a la cámara.  Lo llama
+    // MoveMainCamera, una vez por paso de simulación.
+    CameraView::Offset StepView();
+
 private:
+    void LoadView();
+    void SaveView() const;
+
     bool  m_Enabled  = false;
     bool  m_Dragging = false;
     int   m_CursorX  = 0;
@@ -33,6 +51,9 @@ private:
     float m_Fov      = 50.0f;   // DLL: SetFloat(0x00524CC1, 50.0f)
     float m_Pitch    = 48.5f;   // binario: 0x00552D54
     float m_Height   = 150.0f;  // binario: 0x0055297C
+    float m_Zoom     = 0.0f;    // el de ahora; 0: todavía no se leyó Config.ini
+    float m_ZoomGoal = 0.0f;
+    bool  m_ZoomByWheel = false;
 };
 
 extern CCamera3D gCamera3D;

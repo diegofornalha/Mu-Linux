@@ -8,6 +8,7 @@
 #include "game/entity/EntityView.h"
 #include "ui/HealthBar.h"
 #include "game/combat/PlayerAttackSpeed.h"
+#include "game/core/DirectWalk.h"
 #include "net/NetText.h"
 #include "game/entity/EntityName.h"
 #include "game/core/RenderSnapshots.h"
@@ -241,6 +242,7 @@ void NetRecv_10(BYTE* Msg, int Size, BYTE hdr, BYTE sub, bool bEncrypted)
         AsCharacter(h)->TargetAngle = (BYTE)(Msg[7] >> 4);
 
         if (h == (BYTE*)Hero) {
+            DirectWalk::Confirmed(gx, gy);
             // IDA no pisa acá la ruta local del héroe ni su posición
             // en el mundo. Sólo refresca este cache de respaldo
             // while no locally interpolated path is active.

@@ -212,3 +212,6 @@ tests/EffectReplay.py --generator Ninja
 tests/EffectReplay.py --suite particles --generator Ninja
 tests/EffectReplay.py --suite joints --generator Ninja
 tests/MonsterViewportPointer.py --generator Ninja
+tests/WalkDirection.py --generator Ninja
+tests/DirectWalk.py --generator Ninja
+tests/CameraView.py --generator Ninja

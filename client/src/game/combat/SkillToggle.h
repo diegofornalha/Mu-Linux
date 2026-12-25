@@ -19,13 +19,16 @@ namespace SkillToggle
     bool IsActive();
     void TurnOff();
 
+    // El skill elegido se repite contra un monstruo; los que se usan de a uno, no.
+    bool CanRepeat();
+
     // Encendido con uno de área: sale siempre, hacia el lado del cursor, y el
     // héroe no persigue a nadie (Attack_CheckTarget97k).  Los demás conservan el
     // objetivo hasta que muere (ataque automático del original).
     bool FollowsCursor();
 
-    // Caminar tiene prioridad: el skill espera a que el héroe llegue.  También
-    // espera durante un trade o con el baúl abierto.
+    // Caminar tiene prioridad: el skill espera a que el héroe llegue, o a que se
+    // suelten las teclas.  También espera durante un trade o con el baúl abierto.
     bool IsWaiting();
 
     // Un click al piso durante la animación del skill se perdía (IDA lo

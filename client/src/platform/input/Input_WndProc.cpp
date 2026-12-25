@@ -135,8 +135,13 @@ void Input_OnEvent(const Platform::InputEvent& event)
     case Platform::InputEventType::Wheel:    // 0x20A
         // DESVIACION: el original la descartaba; ver ChatListBox_AddWheel.
         // Con la cámara 3D activa la rueda es su zoom (DLL Controller.cpp).
-        if (!EmoteMenu::Wheel(event.wheel / 120) && !gCamera3D.Wheel(event.wheel))
-            ChatListBox_AddWheel(event.wheel / 120);
+        // Fuera de las ventanas y del chat, acerca o aleja la vista.
+        if (!EmoteMenu::Wheel(event.wheel / 120) && !gCamera3D.Wheel(event.wheel)) {
+            if (MouseOnWindow || ErrorMessage != MESSAGE_NONE || SceneFlag != 5)
+                ChatListBox_AddWheel(event.wheel / 120);
+            else
+                gCamera3D.WheelView(event.wheel / 120);
+        }
         break;
 
     // DESVIACION (DLL Controller.cpp): el botón del medio gira la cámara 3D.

@@ -26,6 +26,7 @@
 #include "render/Gfx.h"
 #include "platform/Text.h"
 #include "ui/MiniMap.h"
+#include "game/core/KeyboardControls.h"
 #include "globals.h"
 #include "structs.h"
 #include "functions.h"
@@ -351,6 +352,10 @@ void RenderMainFrameWindow_(void)
 
     // Bottom tile #1 (left half).
     GL_DrawTexture(0xE6, 0.0f, 432.0f, 256.0f, 48.0f, 0.0f, 0.0f, 1.0f, 0.75f, 1, 1);
+    // DESVIACION: cuando la W camina, la segunda poción va con la R: el mismo
+    // pedazo de barra, con la otra letra (Content/interface/textures.toml).
+    if (KeyboardControls::PotionKey(1) == 'R')
+        GL_DrawTexture(1528, 230.0f, 464.0f, 16.0f, 16.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1, 1);
 
     // ── Anti-tamper #1: andamiaje de la hash-table intercalado de IDA ──
     // La sobrecarga de dos argumentos de HashTable_GetIndex (functions.h) devuelve

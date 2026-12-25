@@ -21,6 +21,8 @@
 //             DeleteHealthBar DeleteInterface DeleteWeather DeleteGlow
 //             (0|1, ver eAntilag)
 //   [MiniMap] Alpha=3..10  ZoomLevel=0..6  (UI/MiniMap.cpp)
+//   [Input]   ControlMode=0..3  WalkMode=0..2
+//   [Camera]  View=0..2  Zoom=40..170  (render/CameraView.h)
 
 #include "stdafx.h"
 
@@ -58,6 +60,14 @@ enum eControlMode {
     CONTROL_GAMEPAD,   // interfaz clásica + mando
     CONTROL_TOUCH,     // interfaz táctil de la página + mando (sólo web)
     MAX_CONTROL_MODE
+};
+
+// [Input] WalkMode, en el orden de UserOptionTable::kWalkMode.
+enum eWalkMode {
+    WALK_MOUSE_AND_KEYBOARD = 0,
+    WALK_KEYBOARD,     // el click al piso no camina
+    WALK_MOUSE,        // como el 0.97k: el teclado no camina ni ataca
+    MAX_WALK_MODE
 };
 
 // DESVIACION (DLL OptionsMenu.cpp ApplyAntilagDefaults, WeaponView.cpp,
@@ -185,6 +195,18 @@ public:
     // El modo que vale ahora: resuelve el automático y descarta el táctil fuera
     // del navegador.  Nunca devuelve CONTROL_AUTO.
     int GetEffectiveControlMode() const;
+    // DESVIACION: caminar y atacar con el teclado (ver eWalkMode y
+    // game/core/KeyboardControls.h).
+    int GetWalkMode() const { return m_WalkMode; }
+    void SetWalkMode(int mode);
+    // El aviso de los controles nuevos se muestra una sola vez.
+    bool GetControlsNoticeShown() const { return m_ControlsNoticeShown; }
+    void SetControlsNoticeShown();
+    // DESVIACION: vista de la cámara y distancia en porcentaje de la normal
+    // (render/CameraView.h).  La cambia gCamera3D.
+    int GetCameraView() const { return m_CameraView; }
+    int GetCameraZoom() const { return m_CameraZoom; }
+    void SetCamera(int view, int zoom);
     // [Window] Underwater: efectos bajo el agua en Atlans. 0 apagados, 1 sin
     // ondulación de la imagen (a algunos marea), 2 completos.
     int GetUnderwater() const { return m_Underwater; }
@@ -271,6 +293,9 @@ private:
     bool m_Sky = true;
     bool m_MountAsPet = true;
     int m_ControlMode = 0;
+    int m_WalkMode = WALK_MOUSE_AND_KEYBOARD;
+    bool m_ControlsNoticeShown = false;
+    int m_CameraView = 0, m_CameraZoom = 100;
     int m_Underwater = 2;
     bool m_WorldWater = true;
     int m_DrawDistance = 0;

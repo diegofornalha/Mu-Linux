@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "game/combat/SkillToggle.h"
 #include "game/core/AutoWalk.h"
+#include "game/core/DirectWalk.h"
 #include "game/core/MapManager.h"
 #include "platform/ITimer.h"
 #include "structs.h"
@@ -140,6 +141,8 @@ void SkillToggle::TurnOff()
     }
 }
 
+bool SkillToggle::CanRepeat() { return IsRepeatable(CurrentSkillType()); }
+
 bool SkillToggle::FollowsCursor()
 {
     return IsActive() && IsArea(CurrentSkillType());
@@ -151,6 +154,7 @@ bool SkillToggle::IsWaiting()
         || MouseLButton != 0 || MouseLButtonPush != 0
         || (s_clickHeld && Now() - s_clickTick <= HeldClickMs)
         || (Hero && AsCharacter(Hero)->Movement != 0)
+        || DirectWalk::Wanted()
         || gAutoWalk.IsActive();
 }
 

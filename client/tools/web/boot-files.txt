@@ -1,4 +1,4 @@
-# Lo que el cliente abre hasta la pantalla de login (1016 archivos, ~46 MB).
+# Lo que el cliente abre hasta la pantalla de login (1017 archivos, ~46 MB).
 # make-files-index.py los marca en files.txt y la página los baja de fondo
 # mientras el jugador está en el menú previo.  Para rehacerla: llegar al login
 # en el navegador y copiar Module.muRequested.
@@ -23,6 +23,7 @@ Content/ui/interface/Menu02.ozj
 Content/ui/interface/Menu03_new.ozj
 Content/ui/interface/Menu04.ozt
 Content/ui/interface/WDecorOld.ozt
+Content/ui/interface/Menu01_key_r.ozj
 Content/ui/interface/Menu_red.ozj
 Content/ui/interface/Menu_blue.ozj
 Content/ui/interface/Menu_party.ozj

@@ -1,0 +1,25 @@
+#pragma once
+// DirectWalk.h — caminar hacia un lado de la pantalla, sin destino.
+//
+// DESVIACION: el 0.97k sólo camina hasta la casilla que se clickea.  El teclado,
+// el mando y el joystick táctil caminan mientras se sostiene una dirección: son
+// tramos cortos que se renuevan en marcha, con el mismo paquete que un click al
+// piso.  Al soltar, el héroe termina en la casilla a la que está entrando.
+
+namespace DirectWalk
+{
+// Una vez por tick de input, después del andador (Player_ProcessInput).  (x, y)
+// es la dirección en la pantalla, con la y hacia abajo; (0, 0) si no se pide
+// ninguna.  pressed: en este tick se apretó una (le gana a la orden en curso).
+void Tick(unsigned char* hero, float x, float y, bool pressed);
+
+// Se está pidiendo una dirección: el click al piso y los skills esperan.
+bool Wanted();
+
+// Recién se mandó un tramo: otro 0x10 ahora se perdería (ver DirectWalk.cpp).  El
+// click al piso, el ataque y levantar un item esperan.  Con sólo mouse, nunca.
+bool JustSent();
+
+// El server contestó un 0x10 del héroe: (x, y) es la última casilla del camino.
+void Confirmed(int x, int y);
+}

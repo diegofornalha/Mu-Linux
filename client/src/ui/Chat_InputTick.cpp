@@ -41,6 +41,7 @@
 #include "net/Net.h"
 #include "ui/AccountWindow.h"
 #include "ui/DuelWindow.h"
+#include "game/core/KeyboardControls.h"
 
 
 // Inventory grid base — used by section 11 (Q/W/E quick-use sound feedback).
@@ -451,6 +452,8 @@ void __cdecl Chat_InputTick(void)
         }
         if (edge != 0) continue;
         edge = 1;
+        // DESVIACION: con el chat cerrado las flechas caminan.
+        if (!InputEnable && KeyboardControls::Enabled()) continue;
         // DESVIACION (Fase 4): con el chat abierto y el foco en el campo del
         // mensaje, las flechas recorren los últimos mensajes enviados. Con el
         // foco en el nombre (Tab) siguen con los nombres de susurro.
@@ -841,6 +844,8 @@ void __cdecl Chat_InputTick(void)
     // ── 10. 'R' key ─────────────────────────────────────────────────────────
     {
         SHORT sv = Platform::GetInput().KeyState(0x52); // 'R'
+        // DESVIACION: con Ctrl deja la poción en la ranura (Item_ClickHandler.cpp).
+        if (KeyboardControls::PotionKey(1) == 'R' && KeyboardControls::AssigningPotion()) sv = 0;
         if ((char)((unsigned short)sv >> 8) == (char)(-0x80)) {
             if (DAT_07e11a34 == 0) {
                 DAT_07e11a34 = 1;
@@ -882,15 +887,19 @@ void __cdecl Chat_InputTick(void)
     // Rate-limited by EnableUse: the server acknowledges the item use with
     // 0x26/0xFD and clears this exact latch.
     {
+        // DESVIACION: caminando con WASD la segunda es la R (KeyboardControls.h),
+        // que con el inventario o la tienda abiertos repara.
         struct { int vk; int slotIdx; } qwe[] = {
-            { 'Q', 0 },
-            { 'W', 1 },
-            { 'E', 2 },
+            { KeyboardControls::PotionKey(0), 0 },
+            { KeyboardControls::PotionKey(1), 1 },
+            { KeyboardControls::PotionKey(2), 2 },
         };
         // KeyState locals for Q=81, W=87, E=69 — using existing edge-tracking globals
         static BYTE s_qweEdge[3] = {0,0,0};
         for (int i = 0; i < 3; ++i) {
             SHORT sv = Platform::GetInput().KeyState(qwe[i].vk);
+            if (qwe[i].vk == 'R' && (InventoryOpened || ShopOpened)) sv = 0;
+            if (i == 1) sv |= Platform::GetInput().KeyState(Platform::PadPotionKey);
             if ((char)((unsigned short)sv >> 8) == (char)(-0x80)) {
                 if (s_qweEdge[i] == 0) {
                     s_qweEdge[i] = 1;

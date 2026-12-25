@@ -178,6 +178,28 @@ enum class ClientTextId {
     MapDuelArena,
     // Botón del login que vuelve a la lista de servers.
     AccServerList,
+    // Opciones > Visión y teclado, la cámara y el aviso de los controles nuevos.
+    OptionsView,
+    CameraView,
+    ViewNormal,
+    ViewNear,
+    ViewFar,
+    Camera3DOn,
+    Camera3DOff,
+    CameraRestored,
+    WalkMode,
+    WalkMouseAndKeyboard,
+    WalkKeyboard,
+    WalkMouse,
+    NoticeWalk,
+    NoticePotion,
+    NoticeView,
+    // Ayuda (F1).
+    HelpWalk,
+    HelpAttack,
+    HelpSkill,
+    HelpView,
+    HelpManaPotion,
     Count
 };
 // Los textos salen del server (F3/F0, tabla 4, Data/Text/<idioma>/Client.txt).

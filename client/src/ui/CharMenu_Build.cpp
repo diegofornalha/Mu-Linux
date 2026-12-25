@@ -8,6 +8,8 @@
 #include "platform/Text.h"
 #include "globals.h"
 #include "functions.h"
+#include "assets/text/ClientText.h"
+#include "game/core/KeyboardControls.h"
 
 // GUARDA DE RANGO (no esta en IDA).
 // `TextNum` es el numero de linea del panel y se usa como indice de TRES
@@ -22,6 +24,14 @@
 
 
 // Aliases de los globals del binario que usa esta funcion.
+
+static void HelpWindow_AddLine(int& row, const char* text)
+{
+    TextListColor[row] = 0;
+    TextBold[row]      = 0;
+    Platform::TextCopy(TextList + row * 100, text, 100);
+    ++row;
+}
 
 // IDA: sub_4C3530 modo 1/2 -- una lista de lineas de ayuda de GlobalText.
 static void HelpWindow_BuildTextList(int title, int firstLine, int endLine)
@@ -39,10 +49,24 @@ static void HelpWindow_BuildTextList(int title, int firstLine, int endLine)
     // IDA recorre el bloque de GlobalText con un puntero de a 300 bytes hasta
     // GlobalText[endLine]; aca se indexa GlobalText[i] (la direccion absoluta del
     // binario, 0x7D34134, no existe en este build).
-    for (int i = firstLine; i < endLine; ++i, ++row) {
-        TextListColor[row] = 0;
-        TextBold[row]      = 0;
-        strcpy(TextList + row * 100, GlobalText[i]);
+    // DESVIACION: las teclas para caminar, pelear y cambiar la vista.
+    if (title == 120) {
+        if (KeyboardControls::Enabled()) {
+            HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpWalk));
+            HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpAttack));
+            HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpSkill));
+        }
+        HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpView));
+    }
+    for (int i = firstLine; i < endLine; ++i) {
+        // La segunda poción cambia de tecla (KeyboardControls.h).
+        if (i == 131) {
+            char potion[100];
+            Platform::TextFormatSecure(potion, gClientText.Get(ClientTextId::HelpManaPotion), (char)KeyboardControls::PotionKey(1));
+            HelpWindow_AddLine(row, potion);
+        } else {
+            HelpWindow_AddLine(row, GlobalText[i]);
+        }
     }
     crt_sprintf(TextList + row * 100, "\n");
     TextNum = row + 1;

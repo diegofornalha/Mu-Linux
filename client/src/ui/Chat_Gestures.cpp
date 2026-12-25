@@ -18,7 +18,7 @@
 #include <initializer_list>
 #include "assets/model/Model_CustomAnim.h"
 #include "audio/EmoteSound.h"
-#include "app/core/Window.h"
+#include "game/core/WalkDirection.h"
 #include <cstdio>
 #include <cstdlib>
 
@@ -94,13 +94,10 @@ static void Gesture(int action, BYTE actionType)
 constexpr int kCustomActionCode = 137;   // 137..255: alcanza para 119 emotes (byte de accion)
 
 // Direccion a la que mira el heroe para un emote lanzado desde el menu: de frente a la
-// camara (el mouse "imaginario" justo debajo del heroe, con la misma cuenta que usa el
-// giro hacia el mouse en Player_InputTick).
+// camara, o sea hacia abajo de la pantalla.
 static float FrontFacing()
 {
-    const float half = gWindow.IsWide() ? 320.0f : (float)(GetScreenWidth() / 2);
-    const int ang = (int)CreateAngle(half, 280.0f, half, 180.0f);
-    return (float)((405 - ang) % 360);
+    return WalkDirection::OnScreen(0.0f, 1.0f, CameraAngle[2]);
 }
 
 // Lanza el emote propio `n` (0..CustomAnim_Count()-1). Devuelve false si no se puede

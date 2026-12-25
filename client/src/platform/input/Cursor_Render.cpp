@@ -44,8 +44,12 @@ void __cdecl Cursor_Render(void) {
     if (frame == 1 || frame == 3 || frame == 5) u_bits = 0x3F000000;  // 0.5f
     if (frame == 2 || frame == 3 || frame == 4) v_bits = 0x3F000000;  // 0.5f
 
-    float cx = (float)(int)MouseX - 2.0f;  // MouseX - 2
-    float cy = (float)(int)MouseY - 2.0f;  // MouseY - 2
+    // DESVIACION: atacando con las teclas o el mando, MouseX/MouseY quedan sobre
+    // el héroe; el puntero se dibuja donde está, y sin apuntar a nadie.
+    int mouseX = (int)MouseX, mouseY = (int)MouseY;
+    const bool away = PadControls_CursorAway(mouseX, mouseY);
+    float cx = (float)mouseX - 2.0f;  // MouseX - 2
+    float cy = (float)mouseY - 2.0f;  // MouseY - 2
 
     // ── LABEL_43: default arrow cursor ───────────────────────────────────────
     auto draw_arrow = [&](){
@@ -53,7 +57,7 @@ void __cdecl Cursor_Render(void) {
     };
 
     // Error message o diálogo bloqueante → arrow
-    if (DAT_07eaa14c != 0 || ErrorMessage != MESSAGE_NONE) { draw_arrow(); return; }
+    if (away || DAT_07eaa14c != 0 || ErrorMessage != MESSAGE_NONE) { draw_arrow(); return; }
 
     // SelectedItem (hover sobre ítem en el piso)
     if (SelectedItem != -1) {

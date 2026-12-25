@@ -9,6 +9,9 @@ struct ImeState { uint32_t conversion = 0; uint32_t sentence = 0; };
 // abajo).  attack / skill: botones sostenidos (golpe básico / skill elegido).
 // selectSkill: ranura de skill a dejar elegida (-1 = ninguna).  cycleSkill: +1 /
 // -1 = pasar al skill siguiente / anterior.  Los dos valen por una lectura.
+// Segunda poción desde el mando (RB).  No es una letra: con el teclado, la W
+// camina y la R también repara.
+constexpr int PadPotionKey = 0x88;
 struct PadState {
     float moveX = 0; float moveY = 0; bool attack = false; bool skill = false;
     int selectSkill = -1; int cycleSkill = 0;

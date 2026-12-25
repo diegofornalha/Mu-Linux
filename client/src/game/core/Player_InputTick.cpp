@@ -10,6 +10,9 @@
 #include "render/Camera3D.h"
 #include "ui/MiniMap.h"
 #include "game/core/AutoWalk.h"
+#include "game/core/DirectWalk.h"
+#include "game/core/KeyboardControls.h"
+#include "game/core/WalkDirection.h"
 #include "game/combat/SkillToggle.h"
 #include "ui/EventTimer.h"
 #include "ui/MoveList.h"
@@ -461,6 +464,39 @@ static void HUD_PickUpNearestItem(void)
     }
 }
 
+// Un texto o un diálogo se quedan con el teclado: ni atajos, ni caminar con las
+// teclas.
+static bool HUD_HotkeysBlocked(void)
+{
+    // Escribiendo un código en la ventana de skins, las letras no son atajos.
+    if (SkinWindow::HasTextFocus() || AccountWindow::HasTextFocus()) return true;
+
+    if (GuildInputEnable != '\0') return true;  // g_ChatMode
+    if (InputEnable != '\0') return true;  // g_TextMode (login / dialog text)
+    if (TabInputEnable != '\0') return true;  // g_IME_Mode
+    // IDA Chat_InputTick L3976-3985: ANTES de mirar cualquier hotkey de panel,
+    // el original corta la funcion entera con esta lista:
+    //
+    //   TradeOpened || GuildCreatorOpened || GuildInputEnable
+    //   || ErrorMessage == 126 || ErrorMessage == 152
+    //   || g_bEventChipDialogEnable
+    //   || *(BYTE*)(g_csQuest + 116863) == 1
+    //   || g_bServerDivisionEnable
+    //
+    // Con g_bEventChipDialogEnable (Golden Archer) abierto, la V dibujaría el
+    // inventario encima del panel (los dos van a x=450) y al cerrarlo
+    // CloseInventoryRelatedWindows limpiaría el flag sin avisarle al server, que
+    // después rechaza /move. Con el gate, esa ventana solo se cierra por su X o
+    // caminando, que son los caminos que mandan el 0x31.
+    return TradeOpened ||                      // TradeOpened
+        GuildCreatorOpened ||                      // GuildCreatorOpened
+        ErrorMessage == MESSAGE_DELETE_GUILD ||               // ErrorMessage: expulsar del guild
+        ErrorMessage == MESSAGE_LOCK_STORAGE ||
+        _g_bEventChipDialogEnable ||         // Golden Archer / chip de evento
+        ServerDivisionOpened ||                      // g_bServerDivisionEnable
+        HUD_IsQuestPanelOpenRuntime();
+}
+
 static void HUD_HotkeyTick(void)
 {
     ClampChatModeIME("HKT_enter");
@@ -480,34 +516,10 @@ static void HUD_HotkeyTick(void)
     int kSpace = PressKey(VK_SPACE);
     int kF10 = PressKey(VK_F10);
     int kF11 = PressKey(VK_F11);
-    // Escribiendo un código en la ventana de skins, las letras no son atajos.
-    if (SkinWindow::HasTextFocus() || AccountWindow::HasTextFocus()) return;
-
-    if (GuildInputEnable != '\0') return;  // g_ChatMode
-    if (InputEnable != '\0') return;  // g_TextMode (login / dialog text)
-    if (TabInputEnable != '\0') return;  // g_IME_Mode
-    // IDA Chat_InputTick L3976-3985: ANTES de mirar cualquier hotkey de panel,
-    // el original corta la funcion entera con esta lista:
-    //
-    //   TradeOpened || GuildCreatorOpened || GuildInputEnable
-    //   || ErrorMessage == 126 || ErrorMessage == 152
-    //   || g_bEventChipDialogEnable
-    //   || *(BYTE*)(g_csQuest + 116863) == 1
-    //   || g_bServerDivisionEnable
-    //
-    // Con g_bEventChipDialogEnable (Golden Archer) abierto, la V dibujaría el
-    // inventario encima del panel (los dos van a x=450) y al cerrarlo
-    // CloseInventoryRelatedWindows limpiaría el flag sin avisarle al server, que
-    // después rechaza /move. Con el gate, esa ventana solo se cierra por su X o
-    // caminando, que son los caminos que mandan el 0x31.
-    if (TradeOpened ||                      // TradeOpened
-        GuildCreatorOpened ||                      // GuildCreatorOpened
-        ErrorMessage == MESSAGE_DELETE_GUILD ||               // ErrorMessage: expulsar del guild
-        ErrorMessage == MESSAGE_LOCK_STORAGE ||
-        _g_bEventChipDialogEnable ||         // Golden Archer / chip de evento
-        ServerDivisionOpened ||                      // g_bServerDivisionEnable
-        HUD_IsQuestPanelOpenRuntime())
-        return;
+    int kZ = PressKey('Z');
+    // Levantar un ítem también es caminar: espera si recién se mandó un tramo.
+    static bool s_pickUpWaiting = false;
+    if (HUD_HotkeysBlocked()) { s_pickUpWaiting = false; return; }
 
     // DESVIACION (DLL Controller.cpp): H abre los horarios recibidos del server.
     if (kH) gEventTimer.Toggle();
@@ -518,10 +530,16 @@ static void HUD_HotkeyTick(void)
     // DESVIACION (DLL Controller.cpp): Tab abre el mapa.
     if (kTab) gMiniMap.Toggle();
     // DESVIACION (MU 5.2): Espacio levanta el primer ítem cercano.
-    if (kSpace) HUD_PickUpNearestItem();
+    if (kSpace) s_pickUpWaiting = true;
+    if (s_pickUpWaiting && !DirectWalk::JustSent()) {
+        s_pickUpWaiting = false;
+        HUD_PickUpNearestItem();
+    }
     // DESVIACION (DLL Controller.cpp): F10 activa la cámara 3D, F11 la restaura.
     if (kF10) gCamera3D.Toggle();
     if (kF11) gCamera3D.Restore();
+    // DESVIACION: Z pasa a la vista siguiente (Camera3D.h).
+    if (kZ) gCamera3D.NextView();
 
     // IDA Chat_InputTick L4921-6414.  Al abrir con tecla, si la ventana del
     // NPC no se pudo cerrar (baul con EquipmentItem, Chaos con items) el panel
@@ -627,15 +645,17 @@ static void SendPacket(const char *buf, unsigned int len)
     gNetwork.SendRaw(buf, (int)len);
 }
 
-// ── Mando (gamepad) y joystick táctil ────────────────────────────────────────
-// DESVIACION: el 0.97k sólo se maneja con mouse.  La palanca camina en la
-// dirección que se empuja; "atacar" y "skill" valen como sostener el botón
-// izquierdo o el derecho sobre el monstruo más cercano (ver Mouse_Hover.cpp).
+// ── Mando (gamepad), joystick táctil y teclado ────────────────────────────────────────
+// DESVIACION: el 0.97k sólo se maneja con mouse.  La palanca y las teclas
+// (KeyboardControls.h) caminan en la dirección que se empuja (DirectWalk.h);
+// "atacar" y "skill" valen como sostener el botón izquierdo o el derecho sobre
+// el monstruo más cercano (ver Mouse_Hover.cpp).
 namespace {
-Platform::PadState s_pad;
+Platform::PadState s_pad;               // mando, joystick táctil o teclado
+bool s_movePressed = false;             // en este tick se empezó a pedir una dirección
+bool s_stickHeld = false;
 bool s_padLeft = false, s_padRight = false;
 int  s_padTarget = -1;
-int  s_padWalkWait = 0;
 // Un objetivo que no se puede atacar (fuera de alcance y sin camino, o detrás
 // de una pared) no puede quedar elegido: con el mouse se clickea otro monstruo,
 // con el mando no hay cómo.  Si el héroe pasa un rato quieto con el botón
@@ -644,8 +664,17 @@ int   s_padStall = 0;
 DWORD s_padSkipUntil[400] = {};
 constexpr int   PadStallTicks = 25;      // 1 s de lógica
 constexpr DWORD PadSkipMs = 4000;
-bool s_cursorHidden = false; DWORD s_cursorX = 0, s_cursorY = 0;
 constexpr int PadTargetRange = 10;   // casillas
+// Dónde está el cursor de verdad: atacando sin el mouse, MouseX/MouseY quedan
+// sobre el héroe (Pad_PlaceCursor).
+bool  s_cursorPinned = false;
+DWORD s_pinX = 0, s_pinY = 0;
+DWORD s_mouseX = 0, s_mouseY = 0;
+// Al héroe se lo maneja sin el mouse y el cursor no se movió desde entonces: ni
+// la cabeza ni el cuerpo lo siguen, y en la interfaz táctil no se dibuja.
+bool  s_cursorIdle = false;
+DWORD s_idleX = 0, s_idleY = 0;
+int   s_rightHeldTicks = 0;             // botón derecho del mouse
 
 bool Pad_TargetValid(int index) {
     if (index < 0 || index >= 400 || !Hero) return false;
@@ -657,9 +686,46 @@ bool Pad_TargetValid(int index) {
         && abs(c->PositionY - hero->PositionY) <= PadTargetRange + 2;
 }
 
-// Lee el mando y lo vuelca a los flags de mouse del juego.
+// El golpe no sale de donde está el cursor: para el juego queda sobre el héroe,
+// y así un panel o un botón que tenga debajo no recibe el "click".  Sin nadie a
+// quien apuntar, el skill es el click derecho de siempre en el lugar del cursor.
+void Pad_PlaceCursor(bool acting, bool aimed) {
+    if (!s_cursorPinned || MouseX != s_pinX || MouseY != s_pinY) { s_mouseX = MouseX; s_mouseY = MouseY; }
+    if (acting && !aimed && !s_cursorPinned) MouseOnWindow_Update();
+    if (acting && (aimed || s_cursorPinned || MouseOnWindow)) {
+        MouseX = s_pinX = gWindow.IsWide() ? 320 : (DWORD)(GetScreenWidth() / 2);
+        MouseY = s_pinY = 180;
+        s_cursorPinned = true;
+    } else if (s_cursorPinned) {
+        s_cursorPinned = false;
+        MouseX = s_mouseX;
+        MouseY = s_mouseY;
+    }
+    // Con los dedos no hay cursor que devolver: queda ahí hasta el próximo toque.
+    if (gWindow.IsTouchHud()) { s_mouseX = MouseX; s_mouseY = MouseY; }
+    if (s_pad.attack || s_pad.skill || s_pad.moveX != 0 || s_pad.moveY != 0) {
+        s_cursorIdle = true;
+        s_idleX = s_mouseX;
+        s_idleY = s_mouseY;
+    } else if (s_mouseX != s_idleX || s_mouseY != s_idleY) {
+        s_cursorIdle = false;
+    }
+}
+
+// Lee el mando y el teclado y los vuelca a los flags de mouse del juego.
 void Pad_Apply() {
     s_pad = Platform::GetInput().Pad();
+    // DESVIACION: WASD, las flechas, F y T hacen lo mismo que el mando.  Un
+    // diálogo cualquiera, también el menú de Esc, se queda con las teclas.
+    const KeyboardControls::State keys = KeyboardControls::Read(SceneFlag != 5 || HUD_HotkeysBlocked()
+        || GoldInputEnable != 0 || ErrorMessage != MESSAGE_NONE || DAT_07eaa14c != 0);
+    if (SceneFlag == 5) KeyboardControls::Notice();
+    const bool stick = s_pad.moveX * s_pad.moveX + s_pad.moveY * s_pad.moveY >= 0.09f;
+    s_movePressed = stick ? !s_stickHeld : keys.pressed;
+    s_stickHeld = stick;
+    if (!stick) { s_pad.moveX = keys.moveX; s_pad.moveY = keys.moveY; }
+    s_pad.attack = s_pad.attack || keys.attack;
+    s_pad.skill = s_pad.skill || keys.skill;
     // Skill elegido desde el mando o la página: las ranuras son las 20 de
     // CharacterAttribute + 87 (0 = vacía), como en la lista del juego.
     const BYTE* skills = CharacterAttribute ? (const BYTE*)CharacterAttribute + 87 : nullptr;
@@ -690,75 +756,69 @@ void Pad_Apply() {
             s_padTarget = -1; s_padStall = 0;
         }
     }
-    if (s_pad.attack || s_pad.skill) {
-        // El cursor va al héroe: así un panel o un botón bajo el cursor real
-        // no recibe el "click".
-        MouseX = gWindow.IsWide() ? 320 : (DWORD)(GetScreenWidth() / 2);
-        MouseY = 180;
+    // Sin monstruo a mano no hay golpe; el skill sale igual, hacia el cursor.
+    const int target = PadControls_Target();
+    const bool left = s_pad.attack && target >= 0, right = s_pad.skill;
+    if (left || right) {
+        // Lo que haya bajo el cursor no es a quien se ataca, y recién en el tick
+        // que viene Mouse_UpdateHoverTargets vuelve a elegir.
+        SelectedCharacter = target;
+        SelectedNpc = SelectedItem = SelectedOperate = -1;
     }
-    // El cursor se esconde al manejar con el joystick o el anillo y vuelve
-    // con el próximo toque en el mundo (que lo mueve).
-    const bool padInUse = s_pad.attack || s_pad.skill || s_pad.moveX != 0 || s_pad.moveY != 0;
-    if (padInUse) { s_cursorHidden = true; s_cursorX = MouseX; s_cursorY = MouseY; }
-    else if (MouseX != s_cursorX || MouseY != s_cursorY) s_cursorHidden = false;
-    if (s_pad.attack != s_padLeft) {
-        s_padLeft = s_pad.attack;
-        MouseLButton = s_padLeft ? 1 : 0;
-        if (s_padLeft) MouseLButtonPush = 1;
+    Pad_PlaceCursor(left || right, target >= 0);
+    if (left != s_padLeft) {
+        s_padLeft = left;
+        MouseLButton = left ? 1 : 0;
+        // Al soltar, un golpe que no llegó a salir no es un click al piso.
+        MouseLButtonPush = left ? 1 : 0;
     }
-    if (s_pad.skill != s_padRight) {
-        s_padRight = s_pad.skill;
-        MouseRButton = s_padRight ? 1 : 0;
-        if (s_padRight) MouseRButtonPush = 1;
+    if (right != s_padRight) {
+        s_padRight = right;
+        MouseRButton = right ? 1 : 0;
+        MouseRButtonPush = right ? 1 : 0;
     }
 }
 
-// Camina hacia donde apunta la palanca: un tramo corto que se renueva mientras
-// se la sostiene.
-void Pad_Walk(unsigned char* ent) {
-    const float length2 = s_pad.moveX * s_pad.moveX + s_pad.moveY * s_pad.moveY;
-    if (length2 < 0.09f || s_pad.attack || s_pad.skill || EditFlag != 0) { s_padWalkWait = 0; return; }
-    if (s_padWalkWait > 0) { --s_padWalkWait; return; }
-    // Pantalla -> mundo con la misma cuenta que gira el cuerpo hacia el mouse
-    // (más abajo, IDA L419-440): el facing que tendría el héroe mirando a un
-    // cursor puesto en esa dirección.
-    const float cx = gWindow.IsWide() ? 320.0f : (float)(GetScreenWidth() / 2);
-    const int toMouse = (int)CreateAngle(cx + s_pad.moveX * 100.0f, 180.0f + s_pad.moveY * 100.0f, cx, 180.0f);
-    const float want = (float)(((405 - toMouse) % 360 + 360) % 360);
-    // La casilla destino es la que, caminando hacia ella, deja ese facing.
-    int bestX = 0, bestY = 0; float bestDiff = 1000.0f;
-    for (int i = 0; i < 16; ++i) {
-        const float a = (float)i * 0.39269908f;
-        const int dx = (int)lroundf(cosf(a) * 3.0f), dy = (int)lroundf(sinf(a) * 3.0f);
-        float diff = fabsf(CreateAngle(0.0f, 0.0f, (float)dx, (float)dy) - want);
-        if (diff > 180.0f) diff = 360.0f - diff;
-        if (diff < bestDiff) { bestDiff = diff; bestX = dx; bestY = dy; }
-    }
-    CHARACTER* hero = AsCharacter(ent);
-    const int srcX = hero->PositionX, srcY = hero->PositionY;
-    // Mismo gate que el click al piso: si la casilla de arranque guardada quedó
-    // lejos de donde está el héroe, se espera.
-    if (hero->Movement != 0) {
-        if (abs(srcX - (int)(hero->Object.Position[0] * 0.01f)) >= 2) return;
-        if (abs(srcY - (int)(hero->Object.Position[1] * 0.01f)) >= 2) return;
-    }
-    for (int step = 3; step >= 1; --step) {
-        const int tx = srcX + bestX * step / 3, ty = srcY + bestY * step / 3;
-        if (tx < 0 || ty < 0 || tx > 255 || ty > 255 || (tx == srcX && ty == srcY)) continue;
-        if ((char)Path_FindRoute(srcX, srcY, tx, ty, FieldAddress(ent, &hero->PathCurrent), 0.0f) == 0) continue;
-        TargetX = (DWORD)tx; TargetY = (DWORD)ty;
-        hero->MovementType = 0;
-        Combat_SendMovePathPacket(hero, AsObject(ent));
-        s_padWalkWait = 5;   // 200 ms
+// El click recién hecho en el mundo, o sostenido sobre un monstruo, se atiende
+// antes de seguir caminando: manda su propio camino.
+bool Mouse_ClickComesFirst() {
+    if (MouseOnWindow || s_padLeft) return false;
+    return (MouseLButtonPush == 1 && MouseUpdateTime >= MouseUpdateTimeMax) || (MouseLButton && SelectedCharacter != -1 && CheckAttack());
+}
+
+// Un click corto en el mundo no se pierde mientras el server no acepta otro camino
+// (DirectWalk::JustSent): se atiende al terminar esa espera.
+void Mouse_KeepClick() {
+    static DWORD s_pushTick = 0;
+    const DWORD now = Platform::GetTimer().Ticks();
+    if (DirectWalk::JustSent()) {
+        if (MouseLButtonPush == 1 && !s_padLeft && !MouseOnWindow) s_pushTick = now;
         return;
     }
-    s_padWalkWait = 2;
+    if (s_pushTick && now - s_pushTick < 300 && !s_padLeft && !MouseOnWindow) MouseLButtonPush = 1;
+    s_pushTick = 0;
+}
+
+// El derecho sostenido lanza el skill, y para eso el héroe tiene que parar.  Un
+// click corto no alcanza: enciende o apaga el skill (SkillToggle.h) sin frenarlo.
+bool Mouse_HoldsSkill() {
+    s_rightHeldTicks = MouseRButton && !s_padRight ? s_rightHeldTicks + 1 : 0;
+    return s_rightHeldTicks > 4 && !MouseOnWindow && !SkillToggle::IsActive();
 }
 }
 
 bool PadControls_ActionHeld(void) { return s_pad.attack || s_pad.skill; }
 
-bool TouchControls_CursorHidden(void) { return gWindow.IsTouchHud() && s_cursorHidden; }
+bool PadControls_CursorAway(int& x, int& y) {
+    if (!s_cursorPinned || gWindow.IsTouchHud()) return false;
+    // Se pudo mover entre dos ticks.
+    const bool moved = MouseX != s_pinX || MouseY != s_pinY;
+    x = (int)(moved ? MouseX : s_mouseX);
+    y = (int)(moved ? MouseY : s_mouseY);
+    return true;
+}
+
+bool TouchControls_CursorHidden(void) { return gWindow.IsTouchHud() && s_cursorIdle; }
 
 bool TouchControls_ConfirmPickup(const void* slot) {
     if (!gWindow.IsTouchHud()) return true;
@@ -774,6 +834,9 @@ bool TouchControls_ConfirmPickup(const void* slot) {
 
 int PadControls_Target(void) {
     if (!PadControls_ActionHeld() || !Hero) { s_padTarget = -1; return -1; }
+    // Un escudo, una cura o una mejora son para uno mismo: con un monstruo
+    // elegido no salen.
+    if (s_pad.skill && !SkillToggle::CanRepeat()) { s_padTarget = -1; return -1; }
     if (Pad_TargetValid(s_padTarget)) return s_padTarget;
     const CHARACTER* hero = AsCharacter(Hero);
     // El más cercano con línea de tiro; si no hay ninguno, el más cercano.
@@ -875,7 +938,8 @@ void __cdecl Player_ProcessInput(void)
             // Ángulo del mouse respecto del centro del viewport, llevado al marco
             // del cuerpo y clampeado a [120, 240]: la cabeza sólo gira ~±60°.
             const float angMouse = CreateAngle(fHalfScreenW, 180.0f, mouseX, mouseY);
-            int v16 = (int)((int)(angMouse + AsCharacter(ent)->Object.Angle[2]) + 315) % 360;
+            // El 315 de IDA es la cámara a -45 grados (WalkDirection.h).
+            int v16 = (int)((int)(angMouse + AsCharacter(ent)->Object.Angle[2]) + WalkDirection::HeadOffset(CameraAngle[2])) % 360;
             if (v16 >= 120) { if (v16 > 240) v16 = 240; }
             else            { v16 = 120; }
 
@@ -889,6 +953,9 @@ void __cdecl Player_ProcessInput(void)
                 bHeadTrackActive = true;
                 AsCharacter(ent)->Object.HeadTargetAngle[0] = (float)((v16 + 180) % 360);   // yaw
                 AsCharacter(ent)->Object.HeadTargetAngle[1] = (float)(180 - (int)MouseY) * 0.050000001f; // pitch
+                // DESVIACION: sin usar el mouse, mira hacia adelante.
+                if (s_cursorIdle)
+                    AsCharacter(ent)->Object.HeadTargetAngle[0] = AsCharacter(ent)->Object.HeadTargetAngle[1] = 0.0f;
             }
             else
             {
@@ -962,6 +1029,9 @@ void __cdecl Player_ProcessInput(void)
                 // OCTANTE (360/8 = 45°, de ahí el * 1/45 = 0.022222223) del
                 // facing actual contra el del mouse, y sólo si cambió se rota.
                 // Además espera 40 ticks (~1.6 s a 25 fps) entre rotaciones.
+                // DESVIACION: caminando o peleando sin el mouse, la espera arranca
+                // recién cuando el cursor se mueve.
+                if (s_cursorIdle) DAT_07e11db8 = 0;
                 ++DAT_07e11db8;
                 if (DAT_07e11db8 >= 40 && !MouseOnWindow && !AsCharacter(ent)->Dead)
                 {
@@ -986,7 +1056,7 @@ void __cdecl Player_ProcessInput(void)
                         const float curFacing = AsCharacter(ent)->Object.Angle[2];
                         const int   curOct = (int)((curFacing + 22.5f) * 0.022222223f + 1.0f) & 7;
 
-                        DAT_07e11dbc = (405 - angToMouse) % 360;
+                        DAT_07e11dbc = WalkDirection::TowardCursor(angToMouse, CameraAngle[2]);   // IDA: (405 - ang) % 360
                         const float newFacing = (float)DAT_07e11dbc;
                         const int   newOct = (int)((newFacing + 22.5f) * 0.022222223f + 1.0f) & 7;
 
@@ -1016,7 +1086,11 @@ void __cdecl Player_ProcessInput(void)
         else
             gAutoWalk.Tick();
     }
-    Pad_Walk((unsigned char*)Hero);
+    Mouse_KeepClick();
+    if (!Mouse_ClickComesFirst()) {
+        const bool fighting = Mouse_HoldsSkill() || s_pad.attack || s_pad.skill;
+        DirectWalk::Tick((unsigned char*)Hero, fighting ? 0.0f : s_pad.moveX, fighting ? 0.0f : s_pad.moveY, s_movePressed);
+    }
 
     // ── obsolete inline mini-attack disabled below ──────────────────────────
 
@@ -1038,7 +1112,7 @@ void __cdecl Player_ProcessInput(void)
     // se fuerza acá porque se observó corrompido (-44) por un buffer adyacente.
     // Revisar al portar Attack.
     DAT_07e11dc0 = 0;
-    if ((MouseUpdateTimeMax <= MouseUpdateTime) && DAT_07e11dc0 == '\0') {
+    if ((MouseUpdateTimeMax <= MouseUpdateTime) && DAT_07e11dc0 == '\0' && !DirectWalk::JustSent()) {
 
         // Un click = un GroundClick.
         //
@@ -1315,7 +1389,7 @@ void __cdecl Player_ProcessInput(void)
                 // quedan exceptuados: son gestos, no ataques, y el jugador tiene
                 // que poder cancelarlos caminando como a los de 93..124.
                 if ((act < 0x4C || act > 0x50) && (act < 68 || act > 73)) {
-                    if (bHoverActive) SkillToggle::HoldClick();
+                    if (bHoverActive && !s_padLeft) SkillToggle::HoldClick();
                     goto end_tick_inc;                 // IDA: goto LABEL_390
                 }
             }
@@ -1682,6 +1756,9 @@ void __cdecl Player_ProcessInput(void)
             if (MouseLButton == 0 && !bClickEdge) goto end_tick_inc;
             // Atacar desde el mando sin monstruo a mano no es un click al piso.
             if (PadControls_ActionHeld()) goto end_tick_inc;
+            // DESVIACION: caminando con las teclas, o en "sólo teclado", el click
+            // al piso no lleva al héroe.
+            if (DirectWalk::Wanted() || !KeyboardControls::GroundClickWalks()) goto end_tick_inc;
             // Per IDA Player_InputTick:416,566: bloquear el ground click cuando el mouse
             // está sobre cualquier panel abierto (MouseOnWindow=1).
             if (MouseOnWindow) goto end_tick_inc;
@@ -1819,7 +1896,9 @@ end_tick_inc:
     }
 end_tick:
     // ── Per-frame entity state update ─────────────────────────────────────────
-    Combat_DispatchHeroSkillAttack(Hero);
+    // Un skill fuera de alcance camina hasta el objetivo: espera si DirectWalk
+    // recién mandó un tramo.
+    if (!DirectWalk::JustSent()) Combat_DispatchHeroSkillAttack(Hero);
 
     // ── HeroTile: atributo de terreno bajo el HÉROE ───────────────────────────
     // IDA Player_InputTick L570-582:

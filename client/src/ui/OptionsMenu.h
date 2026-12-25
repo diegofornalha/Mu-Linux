@@ -17,7 +17,7 @@ public:
     bool UpdateMouse();
 
 private:
-    enum Page { PAGE_MAIN, PAGE_GENERAL, PAGE_SCREEN, PAGE_FONT, PAGE_COUNT,
+    enum Page { PAGE_MAIN, PAGE_GENERAL, PAGE_SCREEN, PAGE_FONT, PAGE_VIEW, PAGE_COUNT,
                 // Submenús (no figuran en la lista principal).
                 PAGE_ADVANCED, PAGE_GRAPHICS, PAGE_LIGHTING, PAGE_ANTILAG,
                 PAGE_ANTILAG_WORLD, PAGE_ANTILAG_EFFECTS, PAGE_ANTILAG_INTERFACE };
@@ -40,6 +40,8 @@ private:
     bool UpdateLighting();
     void RenderFont();
     bool UpdateFont();
+    void RenderView();
+    bool UpdateView();
     void RenderSelector(float y, const char* text, bool canLeft, bool canRight) const;
     int  UpdateSelector(int y, bool canLeft, bool canRight) const;
 

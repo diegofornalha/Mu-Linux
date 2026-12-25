@@ -91,7 +91,7 @@ void SetKey(int key, bool down) {
 //   B                  Escape             Y                inventario (V)
 //   cruceta izq./der.  skill anterior / siguiente
 //   cruceta arriba     poción E           cruceta abajo    menú de mapas (M)
-//   LB / RB            pociones Q / W
+//   LB / RB            primera y segunda poción (Q / W)
 //   Start              Escape             Back             personaje (C)
 //   gatillo izq.       click izquierdo    apretar palanca der.  click derecho
 SDL_Gamepad* gamepad = nullptr;
@@ -127,7 +127,7 @@ void PadClick(bool down, bool& state, InputEventType downType, InputEventType up
 bool gamepadEnabled = true;
 // Suelta lo que el mando tuviera apretado y lo cierra.
 void ReleaseGamepad() {
-    static const int keys[] = {27, 13, 'V', 'C', 'Q', 'W', 'E', 'M'};
+    static const int keys[] = {27, 13, 'V', 'C', 'Q', PadPotionKey, 'E', 'M'};
     for (const int key : keys) SetKey(key, false);
     PadClick(false, padLeftClick, InputEventType::LeftDown, InputEventType::LeftUp, 1);
     PadClick(false, padRightClick, InputEventType::RightDown, InputEventType::RightUp, 2);
@@ -162,7 +162,7 @@ void ServiceGamepad() {
     PadKey(SDL_GAMEPAD_BUTTON_NORTH, 'V');
     PadKey(SDL_GAMEPAD_BUTTON_BACK, 'C');
     PadKey(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 'Q');
-    PadKey(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 'W');
+    PadKey(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, PadPotionKey);
     PadKey(SDL_GAMEPAD_BUTTON_DPAD_UP, 'E');
     PadKey(SDL_GAMEPAD_BUTTON_DPAD_DOWN, 'M');
     // Palanca izquierda apretada: Enter (abre y manda el chat).
