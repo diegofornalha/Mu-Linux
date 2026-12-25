@@ -134,19 +134,21 @@ void CCamera3D::NextView()
 
 void CCamera3D::WheelView(int notches)
 {
-    if (SceneFlag != 5 || notches == 0) return;
-    // En primera persona la rueda hacia atrás sale a la vista de cerca.
-    if (FirstPersonChosen()) {
-        if (notches < 0) SetView(CameraView::Near);
-        return;
-    }
-    m_ZoomGoal = CameraView::Wheel(m_ZoomGoal, notches);
-    m_ZoomByWheel = true;
+    if (SceneFlag == 5) m_Notches += notches;
 }
 
 CameraView::Offset CCamera3D::StepView()
 {
     LoadView();
+    if (m_Notches != 0) {
+        if (!FirstPersonChosen()) {
+            m_ZoomGoal = CameraView::Wheel(m_ZoomGoal, m_Notches);
+            m_ZoomByWheel = true;
+        } else if (m_Notches < 0) {
+            SetView(CameraView::Near);   // hacia atrás, sale a la de cerca
+        }
+        m_Notches = 0;
+    }
     if (m_Zoom != m_ZoomGoal) {
         m_Zoom += (m_ZoomGoal - m_Zoom) * 0.25f;
         if (m_ZoomGoal - m_Zoom < 0.002f && m_Zoom - m_ZoomGoal < 0.002f) {

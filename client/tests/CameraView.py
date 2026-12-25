@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Vistas de la cámara: la normal es la de siempre, bit por bit.
 
-Compila src/render/CameraView.h y la MoveMainCamera de producción con las cuentas
-de rotación reales. Los servicios del mapa y de las opciones son dobles.
+Compila src/render/CameraView.h, la MoveMainCamera y la CCamera3D de producción con las
+cuentas de rotación reales. Los servicios del mapa y de las opciones son dobles.
 """
 import argparse
 from pathlib import Path
@@ -41,6 +41,28 @@ struct
     bool IsEnabled() const { return false; }
     CameraView::Offset StepView() { ++steps; return CameraView::At(zoom); }
 } gCamera3D;
+'''
+
+# La CCamera3D de verdad, aparte del doble que usa MoveMainCamera.
+PRODUCTION = r'''
+namespace Production
+{
+int SceneFlag = 5, saves = 0;
+bool inEvent = false;   // en un aviso del navegador, con el juego en pausa
+struct { bool IsTouchHud() const { return false; } } gWindow;
+struct
+{
+    int view = CameraView::First, zoom = 100;
+    int GetCameraView() const { return view; }
+    int GetCameraZoom() const { return zoom; }
+    void SetCamera(int v, int z)
+    {
+        Require(!inEvent, "la rueda guarda Config.ini con el juego en pausa");
+        view = v; zoom = z; ++saves;
+    }
+} gUserSettings;
+@CAMERA@
+}
 '''
 
 MAIN = r'''
@@ -135,11 +157,33 @@ void Choosing()
     Require(zoom == MaxZoom && passedNormal, "la rueda no se detiene en la normal");
 }
 
+// En el navegador la rueda llega con el juego en pausa, y guardar también lo pausa: el
+// aviso sólo la anota y la atiende el paso siguiente.
+void Notches()
+{
+    Production::CCamera3D camera;
+    const auto& saved = Production::gUserSettings;
+    const int& saves = Production::saves;
+    const auto turn = [&](int notches, int steps) {
+        Production::inEvent = true; camera.WheelView(notches); Production::inEvent = false;
+        while (steps--) camera.StepView();
+    };
+    turn(1, 1);
+    Require(camera.GetView() == CameraView::First && saves == 0, "acercar sale de la primera persona");
+    turn(-1, 1);
+    Require(camera.GetView() == CameraView::Near && saves == 1 && saved.view == CameraView::Near, "alejar no sale a la de cerca");
+    turn(-3, 200);
+    Require(saves == 2 && saved.zoom == 71, "no queda guardado lo que eligió la rueda");
+    turn(0, 5);
+    Require(saves == 2, "guarda sin que cambie nada");
+}
+
 int main()
 {
     SameAsBefore();
     const int distances = Others();
     Choosing();
+    Notches();
     std::printf("CameraView: normal idéntica en 4096 poses, %d distancias y vuelta de vistas OK\n", distances);
 }
 '''
@@ -152,8 +196,14 @@ def main():
     args = parser.parse_args()
     header = (ROOT / "src/render/CameraView.h").read_text(encoding="utf-8").replace("#pragma once", "")
     math = read_source("src/game/math/Math_LegacyTransforms.cpp")
+    camera = (ROOT / "src/render/Camera3D.h").read_text(encoding="utf-8")
+    camera = camera[camera.index("class CCamera3D"):camera.index("extern CCamera3D")]
+    body = (ROOT / "src/render/Camera3D.cpp").read_text(encoding="utf-8")
+    camera += body[body.index("void CCamera3D::LoadView()"):body.index("void CCamera3D::NextView()")]
+    camera += body[body.index("void CCamera3D::WheelView("):]
     source = (header + SERVICES + function(math, "AngleMatrix") + "\n" + function(math, "VectorIRotate") + "\n"
-              + function(read_source("src/render/Render_WorldHelpers.cpp"), "MoveMainCamera") + "\n" + MAIN)
+              + function(read_source("src/render/Render_WorldHelpers.cpp"), "MoveMainCamera") + "\n"
+              + PRODUCTION.replace("@CAMERA@", camera) + MAIN)
     with tempfile.TemporaryDirectory(prefix="mu-camera-view-") as temp:
         print(build_and_run(Path(temp) / "current", source, args), end="")
 

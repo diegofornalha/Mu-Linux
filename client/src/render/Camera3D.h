@@ -40,6 +40,8 @@ public:
     void SetView(int view);
     void NextView();                    // tecla Z, con aviso en pantalla
     bool FirstPersonChosen();           // nunca con la interfaz táctil
+    // Sólo la anota: llega en el aviso del navegador, con el juego en pausa, y ahí no se
+    // puede guardar Config.ini (abrir un archivo también lo pausa).  La atiende StepView.
     void WheelView(int notches);
     // Un paso de la transición y lo que se suma a la cámara.  Lo llama
     // MoveMainCamera, una vez por paso de simulación.
@@ -58,6 +60,7 @@ private:
     float m_Height   = 150.0f;  // binario: 0x0055297C
     float m_Zoom     = 0.0f;    // el de ahora; 0: todavía no se leyó Config.ini
     float m_ZoomGoal = 0.0f;
+    int   m_Notches = 0;        // de la rueda, todavía sin atender
     bool  m_ZoomByWheel = false;
     bool  m_First    = false;   // primera persona; m_Zoom sigue siendo el de afuera
 };
