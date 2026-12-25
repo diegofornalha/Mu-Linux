@@ -131,10 +131,11 @@ void SetMapObjects(bool active);
 // DESVIACION: niebla por profundidad, cuando se ve el horizonte: tapa el borde de lo
 // dibujado. Con ella la escena se marca aunque no haya sombras. Se fija por cuadro, y
 // también Atmosphere, antes de EndShadowScene: mode 0 nada, 1 bruma de distancia, 2
-// bajo el agua (absorbe primero el rojo); start = distancia desde la que empieza.
+// bajo el agua (absorbe primero el rojo); start = distancia desde la que empieza;
+// empty = cuánto tapa (0..1) donde no se dibujó nada, si no hay cielo que lo tape.
 void SetDepthFog(bool wanted);
 bool DepthFog();
-void Atmosphere(int mode, const float color[3], float density, float start);
+void Atmosphere(int mode, const float color[3], float density, float start, float empty);
 // DESVIACION (prueba): mar con olas, Fresnel y brillo del sol sobre el plano
 // z = level, en una pasada que se aplica antes de lo que se dibuje después.
 // Sólo WebGPU; con GL o la opción apagada no hace nada. sun = posición en el

@@ -225,9 +225,9 @@ void BeginShadowScene(const float focus[3]) {
     // Sin sombras la escena sólo sirve para la niebla: intensidad 0.
     GfxDevice::ShadowScene(true, focus, ShadowMaps() ? shadowStrength : 0.0f);
 }
-void Atmosphere(int mode, const float color[3], float density, float start) {
+void Atmosphere(int mode, const float color[3], float density, float start, float empty) {
     if (!shadowScene) return;
-    GfxDevice::Atmosphere(DepthFog() ? mode : 0, color, density, start);
+    GfxDevice::Atmosphere(DepthFog() ? mode : 0, color, density, start, empty);
 }
 namespace {
 bool water = true;

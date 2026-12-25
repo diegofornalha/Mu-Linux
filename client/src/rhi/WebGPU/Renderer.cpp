@@ -563,7 +563,7 @@ struct State {
     struct Atmosphere {
         float inverseViewProj[16];
         float camera[4];     // posición de la cámara en el mundo
-        float color[4];
+        float color[4];      // y cuánto tapa donde no se dibujó nada
         float params[4];     // modo, densidad, distancia inicial
         float viewport[4];   // x, y (desde arriba), ancho, alto en píxeles
         // Cielo (Gfx::Sky): horizonte + cuánto tapa, cénit + nubes, dirección del
@@ -1769,7 +1769,10 @@ struct Atmosphere { inverseViewProj: mat4x4f, camera: vec4f, color: vec4f, param
 // Transmitancia por canal: 1 = sin niebla.
 fn transmittance(position: vec4f) -> vec3f {
     let d = textureLoad(depth, vec2i(position.xy), 0);
-    if (d >= 1.0) { return vec3f(1.0); }   // el fondo ya tiene su color (Render_Frame)
+    if (d >= 1.0) {
+        // Fondo: el color de la niebla, salvo que haya cielo (la niebla ya va hacia él).
+        return vec3f(select(1.0 - a.color.w, 1.0, a.sky0.w > 0.0));
+    }
     let ndc = vec2f((position.x - a.viewport.x) / a.viewport.z * 2.0 - 1.0,
                     1.0 - (position.y - a.viewport.y) / a.viewport.w * 2.0);
     var w = a.inverseViewProj * vec4f(ndc, d * 2.0 - 1.0, 1.0);
@@ -3353,11 +3356,12 @@ void ShadowScene(bool begin, const float* focus, float strength) {
     g.shadow.params[3] = ShadowLight::Bias;
     g.shadowFrame = true;
 }
-void Atmosphere(int mode, const float* color, float density, float start) {
+void Atmosphere(int mode, const float* color, float density, float start, float empty) {
     if (!g.ready || !g.shadowScene) return;
     g.atmosphere.params[0] = float(mode);
     g.atmosphere.params[1] = density;
     g.atmosphere.params[2] = start;
+    g.atmosphere.color[3] = empty;
     if (color) std::memcpy(g.atmosphere.color, color, 3 * sizeof(float));
 }
 // Mar (prueba): toma la cámara activa y abre una pasada que lo dibuja antes de

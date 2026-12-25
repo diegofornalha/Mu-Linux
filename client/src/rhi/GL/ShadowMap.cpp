@@ -17,9 +17,10 @@ namespace {
 struct Batch { GLuint texture; bool textured; std::size_t first, count; };
 bool scene = false, casting = true, failed = false;
 float strength = 0.5f;
-// Niebla por profundidad: modo (0 nada, 1 bruma, 2 agua), color, densidad, inicio.
+// Niebla por profundidad: modo (0 nada, 1 bruma, 2 agua), color, densidad, inicio y
+// cuánto tapa donde no se dibujó nada.
 int fogMode = 0;
-float fogColor[3]{}, fogDensity = 0.0f, fogStart = 0.0f;
+float fogColor[3]{}, fogDensity = 0.0f, fogStart = 0.0f, fogEmpty = 1.0f;
 float inverseView[16], inverseViewProj[16], light[16];
 int viewport[4];
 std::vector<CasterVertex> casters;
@@ -82,12 +83,13 @@ const char* const FogFragmentSource = R"GLSL(#version 330 core
 uniform sampler2D uDepth;
 uniform mat4 uInverseViewProj;
 uniform vec4 uViewport;
-uniform vec3 uCamera, uColor, uParams;   // params = modo, densidad, inicio
+uniform vec3 uCamera, uColor;
+uniform vec4 uParams;   // modo, densidad, inicio, cuánto tapa el fondo
 uniform int uPass;
 out vec4 color;
 void main() {
     float d = texelFetch(uDepth, ivec2(gl_FragCoord.xy), 0).r;
-    vec3 t = vec3(1.0);   // el fondo ya tiene su color (Render_Frame)
+    vec3 t = vec3(1.0 - uParams.w);   // fondo
     if (d < 1.0) {
         vec2 ndc = (gl_FragCoord.xy - uViewport.xy) / uViewport.zw * 2.0 - 1.0;
         vec4 w = uInverseViewProj * vec4(ndc, d * 2.0 - 1.0, 1.0);
@@ -299,7 +301,7 @@ void Render() {
                 glUniform4f(programs.fogViewport, float(vx), float(vy), float(vw), float(vh));
                 glUniform3f(programs.fogCamera, inverseView[12], inverseView[13], inverseView[14]);
                 glUniform3fv(programs.fogColor, 1, fogColor);
-                glUniform3f(programs.fogParams, float(fogMode), fogDensity, fogStart);
+                glUniform4f(programs.fogParams, float(fogMode), fogDensity, fogStart, fogEmpty);
                 glBlendFuncSeparate(GL_ZERO, GL_SRC_COLOR, GL_ZERO, GL_ONE);
                 glUniform1i(programs.fogPass, 0); glDrawArrays(GL_TRIANGLES, 0, 3);
                 glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE);
@@ -409,10 +411,10 @@ void ShadowScene(bool begin, const float* focus, float shadowStrength) {
     Render();
 }
 void ShadowCasting(bool enabled) { ShadowMapGL::casting = enabled; }
-void Atmosphere(int mode, const float* color, float density, float start) {
+void Atmosphere(int mode, const float* color, float density, float start, float empty) {
     using namespace ShadowMapGL;
     if (!scene) return;
-    fogMode = mode; fogDensity = density; fogStart = start;
+    fogMode = mode; fogDensity = density; fogStart = start; fogEmpty = empty;
     if (color) std::memcpy(fogColor, color, sizeof(fogColor));
 }
 // El agua mejorada sólo existe en WebGPU: con GL queda el mar original.
