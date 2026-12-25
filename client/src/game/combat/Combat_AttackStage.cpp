@@ -1,6 +1,7 @@
 // Combat_AttackStage.cpp
 
 #include "stdafx.h"
+#include "app/core/ResourceLimits.h"
 #include "game/entity/EntityView.h"
 #include "globals.h"
 #include "functions.h"
@@ -366,8 +367,10 @@ bool __cdecl AttackStage(intptr_t c, intptr_t o)
     else if (EntityView((const void*)(uintptr_t)c).Kind() == EntityView::PlayerKind && type == 390 &&
              ((skill>=1 && skill<=5) || (skill>=7 && skill<=9) || skill==11 || skill==13 || skill==14 || skill==17)) AsCharacter(c)->SkillStage=15;
     // Aqua Beam conserva el frame 5; CharacterAnimation detecta el cruce incluso si el avance da una vuelta.
-    // default de IDA (0x00448930 L356-364).
-    else if((AsObject(o)->AnimationFrame>=1.0f && type==390 && AsObject(o)->CurrentAction==62) || (AsObject(o)->AnimationFrame>=5.0f && ((type==390 && AsObject(o)->CurrentAction>=34 && AsObject(o)->CurrentAction<=91) || (type>=270 && type<335 && AsObject(o)->CurrentAction>=3 && AsObject(o)->CurrentAction<=4)))) AsCharacter(c)->SkillStage=15;
+    // default de IDA (0x00448930 L356-364).  DESVIACION: el jugador transformado
+    // (anillo) en un modelo propio suelta el skill en el mismo frame que con uno
+    // vanilla; sin esto esperaba las 15 etapas.
+    else if((AsObject(o)->AnimationFrame>=1.0f && type==390 && AsObject(o)->CurrentAction==62) || (AsObject(o)->AnimationFrame>=5.0f && ((type==390 && AsObject(o)->CurrentAction>=34 && AsObject(o)->CurrentAction<=91) || (((type>=270 && type<335) || (type>=MODEL_MAX_VANILLA && AsCharacter(c)->Change)) && AsObject(o)->CurrentAction>=3 && AsObject(o)->CurrentAction<=4)))) AsCharacter(c)->SkillStage=15;
     return true;
 }
 
