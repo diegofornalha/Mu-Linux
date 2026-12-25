@@ -194,23 +194,57 @@
 // IDA: iluminación de OpenCharacterScene (0x00523B30).
 // DESVIACION: preparar también en SIM, antes de capturar el equipo. El draw
 // vuelve a evaluar el pulso y el hover con su WorldTime y restaura su estado.
+// DESVIACION (pedido del dueño del server): la escena se veía oscura y los
+// personajes sin elegir casi no se distinguían (el original les da entre 0.35
+// y 0.55 de luz, y al fondo entre 0.7 y 1.1).  Fuera de la creación de
+// personaje, el fondo y los personajes reciben más luz y el elegido sigue
+// siendo el más claro.  El color por vértice se recorta en 1.0, así que pasar
+// de 1.0 sólo aclara las caras que no miran a la luz; por eso la imagen 3D
+// recibe además la ganancia de SceneCharSelect_Brighten.  El haz de luz
+// (BlendMesh) y el oscurecido de la creación quedan como en el original.
 void SceneCharSelect_PrepareLighting()
 {
     const float pulse=(float)((float10)sin((double)WorldTime *
         (double)0.002f) * (float10)0.2f + (float10)0.9f);
     // El slot de creación usa DWORD con sentinel -1; IDA lo compara con signo.
-    const float brightness=(int)DAT_005616b0>=0 ? 0.2f : pulse;
+    const bool creating=(int)DAT_005616b0>=0;
+    const float brightness=creating ? 0.2f : pulse;
     if (g_ObjectBucketGrid[0].Head) {
         OBJECT &hover=*AsObject(g_ObjectBucketGrid[0].Head);
-        hover.Light[0]=hover.Light[1]=hover.Light[2]=brightness;
+        const float backdrop=creating ? brightness : pulse*1.5f;
+        hover.Light[0]=hover.Light[1]=hover.Light[2]=backdrop;
         hover.BlendMeshLight=brightness;
     }
     for (int slot=0;slot<5;++slot) {
         OBJECT &o=((CHARACTER *)CharactersClient)[slot].Object;
-        const float light=slot==SelectedHero || slot==SelectedCharacter ?
-            1.0f : brightness*0.5f;
+        const bool chosen=slot==SelectedHero || slot==SelectedCharacter;
+        const float light=creating ? (chosen ? 1.0f : brightness*0.5f)
+                                   : (chosen ? 1.35f : 0.5f+pulse*0.4f);
         o.Light[0]=o.Light[1]=o.Light[2]=light;
     }
+}
+
+// DESVIACION (pedido del dueño del server): ganancia de brillo sobre la imagen
+// 3D de la selección, antes de dibujar la interfaz.  Con las luces solas la
+// escena casi no cambiaba: el color por vértice se recorta en 1.0 y el brillo
+// no puede pasar del de la textura.  Un rectángulo a pantalla completa con
+// mezcla (DST_COLOR, ONE) deja destino * (1 + gain): lo negro sigue negro y
+// los tonos medios se aclaran.  El marco, los botones y los nombres se dibujan
+// después y no cambian.  Necesita la vista 2D ya abierta (GL_Begin2D).
+static const float kCharSelectGain = 0.5f;
+static void SceneCharSelect_Brighten(float gain)
+{
+    if (!(gain > 0.0f))
+        return;
+    GL_SetBlendAdditive();      // mezcla activa, sin cull ni escritura de profundidad
+    Gfx::BlendFunc(Gfx::Factor::DstColor, Gfx::Factor::One);
+    Gfx::Color3f(gain, gain, gain);
+    // Más ancho que la ventana: en pantalla ancha la interfaz lógica (640) va
+    // centrada y la escena ocupa también los costados.
+    GL_DrawRect(-2000.0f, 0.0f, 4640.0f, 480.0f);
+    // Dejar los factores que anuncia el caché de GL_SetBlendAdditive (tipo 3).
+    Gfx::BlendFunc(Gfx::Factor::One, Gfx::Factor::One);
+    Gfx::Color3f(1.0f, 1.0f, 1.0f);
 }
 
 int Scene_CharSelect(void)
@@ -315,6 +349,7 @@ int Scene_CharSelect(void)
         // DESVIACION: antialiasing y nitidez opcionales sobre la imagen 3D.
         Gfx::PostProcess(gUserSettings.GetAntialiasing(), gUserSettings.SharpnessAmount());
         GL_Begin2D();                    // GL_SetupOrtho2D
+        SceneCharSelect_Brighten(kCharSelectGain);   // DESVIACION: escena más clara
         Gfx::Color3f(1.0f, 1.0f, 1.0f);
         GL_SetBlendSrcOver('\x01');
         GL_ResetState();
