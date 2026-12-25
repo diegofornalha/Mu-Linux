@@ -24,9 +24,9 @@ FIXTURE = r'''
 #include <cstring>
 #include <deque>
 #include <iterator>
+#include <math.h>
 #include <vector>
 #define __cdecl
-using std::fabsf; using std::sqrtf; using std::atan2f;
 using DWORD = std::uint32_t; using BYTE = std::uint8_t; using byte = unsigned char;
 
 struct OBJECT { float Position[3], Angle[3], Alpha; BYTE CurrentAction, Teleport; };

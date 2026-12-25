@@ -121,6 +121,7 @@ CUserSettings gUserSettings;
 #ifdef REPLAY_FIRST_PERSON
 #include "render/FirstPerson.h"
 bool FirstPerson::HidesGlow(const void*, const float*) { return false; }
+float* FirstPerson::DimGlow(float* light, const float*, float) { return light; }
 #endif
 void* __fastcall PhysicsManager_Construct(void* p) { return p; }
 extern "C" void DbgLogPublic(const char*) {}
