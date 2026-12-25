@@ -11,7 +11,8 @@
 // suelta el jugador (X, Esc, cambiar de pestaña), vuelve a mirar con la X o un click.
 //
 // El mouse también se retiene para girar la cámara de afuera (la X, Camera3D.h), con la
-// mira más arriba que el héroe.  Ahí, soltarlo es dejar de girar con él.
+// mira más arriba que el héroe.  Ahí, soltarlo es dejar de girar con él.  En el paseo
+// (CameraTour.h) se suelta y se vuelve a tomar como acá, y no hay mira.
 //
 // En la interfaz táctil no está: Z pasa de cerca a lejos.
 
@@ -54,7 +55,7 @@ void ApplyLook();
 // con el teclado.  También fuera del mapa, para soltarlo.
 void TickInput(bool uiOpen, bool keysBlocked);
 
-// Tecla X en primera persona: suelta el mouse, o lo vuelve a tomar.
+// Tecla X en primera persona o de paseo: suelta el mouse, o lo vuelve a tomar.
 void ToggleMouse();
 // Click en el mundo con el mouse suelto: vuelve a mirar.  true: era para eso, el
 // juego no lo ve.

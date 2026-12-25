@@ -13,6 +13,7 @@
 #include "assets/data/ContentCatalog.h"
 #include "render/Terrain_Render.h"
 #include "render/Camera.h"
+#include "render/CameraTour.h"
 #include "render/FirstPerson.h"
 #include "app/config/UserSettings.h"
 #include "game/core/MapManager.h"
@@ -72,7 +73,7 @@ void PrepareCamera() {
         // DESVIACION: cámara y suavizado avanzan una vez por paso de 40 ms.
         MoveMainCamera();
         float origin[3] = {};
-        if (Hero) memcpy(origin, AsObject(Hero)->Position, sizeof(origin));
+        if (Hero) memcpy(origin, CameraTour::Focus(), sizeof(origin));
         const int width = gWindow.IsWide() ? 640 : GetScreenWidth();
         GL_BeginViewport(0, 0, width, 48);
         Camera_SetupFrustum(gWindow.ViewportFraction((int)width), origin);

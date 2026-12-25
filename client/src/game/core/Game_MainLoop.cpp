@@ -38,6 +38,7 @@
 #include <algorithm>
 #include "platform/UserPath.h"
 #include "game/entity/EntityName.h"
+#include "render/CameraTour.h"
 #include "render/Gfx.h"
 #include "render/RenderProfile.h"
 #include "render/TerrainDraw.h"
@@ -263,7 +264,10 @@ void __cdecl Game_MainLoop(HDC param_1)
     gReconnect.Tick();   // DESVIACION (DLL Reconnect.cpp, 0x00525995)
     gNetwork.TickMove();   // DESVIACION: el movimiento que esperaba su turno (MovePacer.h)
     ItemServerInfo::Tick();   // DESVIACION 0.97.50: pedidos de valores de items
-    Sound_Update3DPositions();
+    {
+        CameraTour::Surroundings around;   // de paseo se oye lo de ahí
+        Sound_Update3DPositions();
+    }
     {
         const auto st = Platform::GetTimer().LocalTime();
         // IDA 0x525D40 L308:

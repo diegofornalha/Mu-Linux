@@ -414,6 +414,7 @@ estiver lá, o padrão do binário. O que foi aplicado fica no `debug.log` (linh
 | **Z** | Troca a visão: normal, perto, primeira pessoa, longe. Ao chegar na normal a câmera volta ao ângulo de sempre |
 | **←** **→** / **↑** **↓** | Giram a câmera ao redor do herói / inclinam para cima e para baixo, em qualquer visão. Arrastar com o botão do meio faz o mesmo |
 | **X** | O mouse gira a câmera, e outra vez devolve o cursor. Enquanto gira, o botão esquerdo vale como **F** e o direito como **T** |
+| **Q**, na visão longe | Solta a câmera para passear pelo mapa enquanto o herói fica parado: **W A S D** a levam (com **Shift**, mais rápido), e o mouse, as setas e a roda giram e aproximam; dois cliques no mapa do **Tab** a levam até lá. Outro **Q** volta. Lutando, ou com a vida faltando, continua sendo a poção |
 | Mouse, na primeira pessoa | Gira a visão, com a mira no centro. **X**, **Esc**, uma janela ou o chat soltam o cursor, e um clique no mundo volta a olhar |
 | Roda do mouse | Aproxima e afasta a câmera; sobre o chat, rola o chat |
 | **F10** / **F11** | O mesmo que **X** / volta a câmera ao normal, como no DLL de injeção |

@@ -2,6 +2,7 @@
 #include "game/entity/EntityName.h"
 #include "render/Gfx.h"
 #include "render/BufferedDraw.h"
+#include "render/CameraTour.h"
 #include "platform/Text.h"
 #include "ui/MiniMap.h"
 #include "ui/EventTimer.h"
@@ -43,9 +44,10 @@ View CurrentView(int zoom)
     v.range = 128 - zoom * 16;
     v.scale = 256.0f / (v.range * 2);
     v.size = 512.0f / v.scale;
-    const BYTE* hero = (const BYTE*)(uintptr_t)Hero;
-    v.charX = *(const float*)(hero + 0x10) / 100.0f;
-    v.charY = *(const float*)(hero + 0x14) / 100.0f;
+    // DESVIACION: de paseo, el centro es la cámara (CameraTour.h).
+    const float* focus = CameraTour::Focus();
+    v.charX = focus[0] / 100.0f;
+    v.charY = focus[1] / 100.0f;
     v.offsetX = (v.charX - v.range) / 256.0f;
     v.offsetY = ((256.0f - v.charY) - v.range) / 256.0f;
     return v;
@@ -212,7 +214,7 @@ void CMiniMap::UpdateMouse()
 
 // DESVIACION 0.97.54: doble click en el mapa = caminar solo hasta ese punto
 // (game/core/AutoWalk).  Sólo dentro de lo que el mapa muestra y sobre una
-// casilla caminable; la barra de abajo no cuenta.
+// casilla caminable; la barra de abajo no cuenta.  De paseo lleva la cámara ahí.
 void CMiniMap::WalkOnDoubleClick()
 {
     if (!DAT_083a4299) return;
@@ -223,7 +225,9 @@ void CMiniMap::WalkOnDoubleClick()
     ScreenToTile(v, gx, gy);
     if (gx < 0.0f || gy < 0.0f || gx >= 256.0f || gy >= 256.0f) return;
     if (fabsf(gx - v.charX) > v.range || fabsf(gy - v.charY) > v.range) return;
-    if (gAutoWalk.Start((int)gx, (int)gy)) PlayBuffer(25, 0, 0);
+    if (CameraTour::Active()) CameraTour::GoTo((int)gx, (int)gy);
+    else if (!gAutoWalk.Start((int)gx, (int)gy)) return;
+    PlayBuffer(25, 0, 0);
 }
 
 // DLL LoadMiniMapImage + PaintBorder: cada tile caminable es un bloque de 2x2
@@ -318,6 +322,15 @@ void CMiniMap::RenderMarkers() const
         PointRotate(tx, ty, v.scale * size, v.scale * size, *(const float*)(c + 0x24) - 45.0f,
                     2.0f / 32.0f, 14.0f / 32.0f, 30.0f / 32.0f, 18.0f / 32.0f, tooltip);
     }
+    if (!CameraTour::Active()) return;
+    // La cámara, en blanco: en el centro y mirando para su lado.
+    EnableAlphaTest(true);
+    GL_BindTextureSlot(PointTexture);
+    BufferedDraw::Color4f(1.0f, 1.0f, 1.0f, 1.0f);
+    PointRotate((v.charX / 256.0f - v.offsetX) * (MaxSize * v.scale),
+                ((256.0f - v.charY) / 256.0f - v.offsetY) * (MaxSize * v.scale),
+                v.scale * 9.0f, v.scale * 9.0f, 180.0f - CameraAngle[2] - 45.0f,
+                2.0f / 32.0f, 14.0f / 32.0f, 30.0f / 32.0f, 18.0f / 32.0f, nullptr);
 }
 
 void CMiniMap::RenderGates() const

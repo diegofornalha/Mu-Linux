@@ -417,6 +417,7 @@ there either, the binary's default. What was applied is logged to `debug.log`
 | **Z** | Changes the view: normal, close, first person, far. On reaching the normal one the camera goes back to its usual angle |
 | **←** **→** / **↑** **↓** | Turn the camera around the hero / tilt it up and down, in any view. Dragging with the middle button does the same |
 | **X** | The mouse turns the camera, and again gives the cursor back. While it turns, the left button works as **F** and the right one as **T** |
+| **Q**, in the far view | Lets the camera tour the map while the hero stays: **W A S D** move it (with **Shift**, faster), and the mouse, the arrows and the wheel turn it and bring it closer; a double click on the **Tab** map takes it there. **Q** again comes back. While fighting, or with life missing, it is still the potion |
 | Mouse, in first person | Turns the view, with the crosshair in the center. **X**, **Esc**, a window or the chat free the cursor, and a click on the world looks around again |
 | Mouse wheel | Moves the camera closer or farther; over the chat, scrolls it |
 | **F10** / **F11** | Same as **X** / puts the camera back to normal, as in the injection DLL |

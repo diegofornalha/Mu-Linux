@@ -59,6 +59,7 @@
 #include "structs.h"
 #include "net/Net.h"
 #include "game/core/KeyboardControls.h"
+#include "render/CameraTour.h"
 #include "platform/PlatformHeaders.h"
 
 
@@ -1401,7 +1402,9 @@ void __cdecl Inventory_DropDispatch(void)
             // item al suelo (la zona de abajo del grid son la barra de zen y los
             // botones). Con v144 = 0 el bloque del suelo no corre y la ejecucion cae en
             // LABEL_301: `sub_4CD3B0(1, 0)`, que devuelve el item a su celda.
-            if (InventoryOpened != 0 && (int)MouseX >= (int)InventoryStartX) {
+            // DESVIACION: tampoco de paseo (CameraTour.h): el suelo que se ve no es el que
+            // el héroe tiene cerca.
+            if ((InventoryOpened != 0 && (int)MouseX >= (int)InventoryStartX) || CameraTour::Active()) {
                 Item_ReturnPickedItem();
                 return;
             }

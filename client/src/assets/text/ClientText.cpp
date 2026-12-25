@@ -232,7 +232,11 @@ const char* const English[] = {
     "X: Turn the camera with the mouse, or free the cursor",
     "The arrow keys now turn the camera. X: turn it with the mouse.",
     "Arrows: Turn the camera, look up or down",
-    "Sky"
+    "Sky",
+    "Touring (%d, %d)  \xC2\xB7  WASD: move  \xC2\xB7  Q: back to your character",
+    "Your character is under attack",
+    "New: in the Far view, Q lets the camera tour the map.",
+    "Q (Far view, not fighting): Tour the map with the camera"
 };
 constexpr size_t Count = (size_t)ClientTextId::Count;
 static_assert(sizeof(English) / sizeof(English[0]) == Count, "Faltan textos en inglés");
@@ -424,6 +428,13 @@ const char* MenuFallback(ClientTextId id, int language)
         { ClientTextId::HelpTurn, "Flechas: Girar la c\xC3\xA1mara, mirar arriba o abajo",
           "Setas: Girar a c\xC3\xA2mera, olhar para cima ou para baixo" },
         { ClientTextId::SkyOption, "Cielo", "C\xC3\xA9u" },
+        { ClientTextId::TourHint, "Paseando (%d, %d)  \xC2\xB7  WASD: mover  \xC2\xB7  Q: volver al personaje",
+          "Passeando (%d, %d)  \xC2\xB7  WASD: andar  \xC2\xB7  Q: voltar ao personagem" },
+        { ClientTextId::TourAttacked, "Est\xC3\xA1n atacando a tu personaje", "Est\xC3\xA3o atacando seu personagem" },
+        { ClientTextId::NoticeTour, "Nuevo: en la vista Lejos, la Q suelta la c\xC3\xA1mara para pasear por el mapa.",
+          "Novo: na vis\xC3\xA3o Longe, o Q solta a c\xC3\xA2mera para passear pelo mapa." },
+        { ClientTextId::HelpTour, "Q (vista Lejos, sin pelear): Pasear por el mapa con la c\xC3\xA1mara",
+          "Q (vis\xC3\xA3o Longe, sem lutar): Passear pelo mapa com a c\xC3\xA2mera" },
         { ClientTextId::GuardRequired, "La protecci\xC3\xB3n MU-Guard no est\xC3\xA1 activa. Cerr\xC3\xA1 el juego y volv\xC3\xA9 a abrirlo.",
           "A prote\xC3\xA7\xC3\xA3o MU-Guard n\xC3\xA3o est\xC3\xA1 ativa. Feche o jogo e abra-o novamente." },
     };

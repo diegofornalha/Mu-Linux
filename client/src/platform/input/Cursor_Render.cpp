@@ -3,8 +3,10 @@
 
 #include "stdafx.h"
 #include "render/Gfx.h"
+#include "render/CameraTour.h"
 #include "render/FirstPerson.h"
 #include "assets/text/ClientText.h"
+#include "platform/Text.h"
 #include "globals.h"
 #include "functions.h"
 
@@ -34,8 +36,7 @@ void Crosshair_Render(float x, float y, bool enemy)
     GL_ResetState();
 }
 
-// El mouse quedó suelto en primera persona (Esc, cambiar de pestaña).
-void LookHint_Render()
+void Hint_Render(int y, const char* hint)
 {
     const DWORD back = m_dwBackColor, text = m_dwTextColor;
     HGDIOBJ oldFont = gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_NORMAL));
@@ -43,7 +44,7 @@ void LookHint_Render()
     Gfx::Color4f(1.0f, 1.0f, 1.0f, 1.0f);
     m_dwBackColor = 0xA0000000u;
     m_dwTextColor = 0xFFFFFFFFu;
-    RenderCenteredText(320, 262, gClientText.Get(ClientTextId::ClickToLook));
+    RenderCenteredText(320, y, hint);
     m_dwBackColor = back;
     m_dwTextColor = text;
     gFont.SelectFont(gFont.GetTextDC(), oldFont);
@@ -77,6 +78,13 @@ void LookHint_Render()
 // IDA: RenderCursor
 void __cdecl Cursor_Render(void) {
     if (TouchControls_CursorHidden()) return;
+    // DESVIACION: de paseo (CameraTour.h), por dónde va y cómo se vuelve.
+    if (CameraTour::Active()) {
+        const float* at = CameraTour::Focus();
+        char hint[160];
+        Platform::TextFormatSecure(hint, gClientText.Get(ClientTextId::TourHint), (int)(at[0] * 0.01f), (int)(at[1] * 0.01f));
+        Hint_Render(5, hint);
+    }
     GL_SetBlendSrcOver('\x01');  // EnableAlphaTest(1)
     Gfx::Color3f(1.0f, 1.0f, 1.0f);
 
@@ -97,8 +105,9 @@ void __cdecl Cursor_Render(void) {
     float cy = (float)mouseY - 2.0f;  // MouseY - 2
 
     // DESVIACION: en primera persona, la mira y a su lado el icono que tendría el
-    // cursor; sin nada que señalar, sólo la mira.
+    // cursor; sin nada que señalar, sólo la mira.  De paseo no hay a qué apuntar.
     const bool aiming = FirstPerson::Aiming();
+    if (aiming && CameraTour::Active()) return;
     if (aiming) {
         Crosshair_Render((float)mouseX, (float)mouseY, Hero != NULL && SelectedCharacter != -1
             && *(char*)&((CHARACTER*)(uintptr_t)(Hero))->SafeZone == '\0' && (char)CheckAttack() != '\0');
@@ -107,7 +116,8 @@ void __cdecl Cursor_Render(void) {
         GL_SetBlendSrcOver('\x01');
         Gfx::Color3f(1.0f, 1.0f, 1.0f);
     } else if (FirstPerson::WaitsClick()) {
-        LookHint_Render();
+        // El mouse quedó suelto (Esc, cambiar de pestaña).
+        Hint_Render(262, gClientText.Get(ClientTextId::ClickToLook));
         GL_SetBlendSrcOver('\x01');
         Gfx::Color3f(1.0f, 1.0f, 1.0f);
     }

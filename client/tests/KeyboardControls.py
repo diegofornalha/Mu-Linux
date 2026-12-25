@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Teclado: WASD camina, las flechas no, y con la X los botones del mouse pelean.
+"""Teclado: WASD camina o lleva el paseo, y con la X los botones del mouse pelean.
 
 Compila src/game/core/KeyboardControls.cpp de producción; las teclas, las opciones, la
 cámara y el chat son dobles.
@@ -30,9 +30,12 @@ int SelectedNpc = -1, SelectedItem = -1, SelectedOperate = -1;
 bool aiming, first, skillOn;
 namespace FirstPerson { bool Aiming() { return aiming; } bool Showing() { return first; } }
 struct { bool turns = false; bool MouseTurns() const { return turns; } } gCamera3D;
+bool touring;
+namespace CameraTour { bool Active() { return touring; } }
+char MouseOnWindow;
 namespace SkillToggle { bool IsActive() { return skillOn; } }
-enum class ClientTextId { NoticeWalk, NoticePotion, NoticeView, NoticeTurn };
-struct { const char* Get(ClientTextId id) const { static const char* const t[] = { "walk", "potion", "view", "turn" }; return t[(int)id]; } } gClientText;
+enum class ClientTextId { NoticeWalk, NoticePotion, NoticeView, NoticeTurn, NoticeTour };
+struct { const char* Get(ClientTextId id) const { static const char* const t[] = { "walk", "potion", "view", "turn", "tour" }; return t[(int)id]; } } gClientText;
 std::vector<std::string> chat;
 void UIChatLogWindow_AddText(const char*, const char* text, int) { chat.push_back(text); }
 std::set<int> held, tapped;
@@ -128,6 +131,48 @@ void Buttons()
     Idle();
 }
 
+// De paseo: WASD lleva la cámara en cualquier modo, también con Shift, y nada pelea.
+void Tour()
+{
+    using KeyboardControls::TakesButton;
+    for (const int mode : { WALK_BOTH, WALK_KEYBOARD, WALK_MOUSE }) {
+        gUserSettings.mode = mode;
+        Idle();
+        touring = true; held = { 'W', VK_SHIFT, 'F', 'T' };
+        State s = Read();
+        Require(s.moveY == -1 && s.moveX == 0 && !s.attack && !s.skill, "la cámara no va hacia adelante");
+        Require(KeyboardControls::PotionKey(1) == 'R', "la W lleva la cámara y toma la poción");
+        // Al terminar, la W apretada no hace caminar al héroe ni toma la poción.
+        held = { 'W' }; Read(); touring = false;
+        for (int i = 0; i < 20; ++i) {
+            Require(KeyboardControls::PotionKey(1) == 'R', "al terminar toma la poción");
+            Require(Still(Read()), "al terminar el héroe camina");
+        }
+        held.clear(); Read(); held = { 'W' };
+        s = Read();
+        Require(mode == WALK_MOUSE ? Still(s) && KeyboardControls::PotionKey(1) == 'W' : s.moveY == -1, "no vuelve a lo de siempre");
+        Idle();
+
+        // Los botones, con el mouse girando: el juego no ve ni apretarlos ni soltarlos.
+        touring = aiming = gCamera3D.turns = true;
+        for (const bool right : { false, true }) {
+            Require(TakesButton(right, true) && Still(Read()), "un botón pelea");
+            touring = false;
+            Require(Still(Read()) && Still(Read()), "un botón que venía apretado pelea al terminar");
+            Require(TakesButton(right, false), "el juego ve soltar un botón que no vio apretar");
+            touring = true;
+        }
+        // Con el cursor suelto: los clicks en una ventana son de ella, y en el mundo el
+        // derecho no enciende el skill.
+        aiming = false;
+        MouseOnWindow = 1; Require(!TakesButton(false, true) && !TakesButton(true, true), "se come los clicks de una ventana");
+        MouseOnWindow = 0; Require(!TakesButton(false, true) && TakesButton(true, true) && TakesButton(true, false), "el derecho enciende el skill");
+        touring = gCamera3D.turns = false;
+        Idle();
+    }
+    gUserSettings.mode = WALK_BOTH;
+}
+
 void Notices()
 {
     const auto lines = [](int seen) {
@@ -138,18 +183,20 @@ void Notices()
         return all;
     };
     gWindow.touch = true; Require(lines(0) == "" && gUserSettings.seen == 0, "aviso en el teléfono"); gWindow.touch = false;
-    Require(lines(0) == "walk potion view turn " && gUserSettings.seen == 2, "aviso al que no vio nada");
-    Require(lines(1) == "turn " && gUserSettings.seen == 2, "aviso al que ya caminaba");
-    Require(lines(2) == "", "aviso repetido");
-    gUserSettings.mode = WALK_MOUSE; Require(lines(0) == "turn ", "aviso con sólo mouse"); gUserSettings.mode = WALK_BOTH;
+    Require(lines(0) == "walk potion view turn tour " && gUserSettings.seen == 3, "aviso al que no vio nada");
+    Require(lines(1) == "turn tour " && gUserSettings.seen == 3, "aviso al que ya caminaba");
+    Require(lines(2) == "tour " && gUserSettings.seen == 3, "aviso al que ya giraba");
+    Require(lines(3) == "", "aviso repetido");
+    gUserSettings.mode = WALK_MOUSE; Require(lines(0) == "turn tour ", "aviso con sólo mouse"); gUserSettings.mode = WALK_BOTH;
 }
 
 int main()
 {
     Walking();
     Buttons();
+    Tour();
     Notices();
-    std::printf("KeyboardControls: WASD, flechas, botones con la X y avisos OK\n");
+    std::printf("KeyboardControls: WASD, flechas, botones con la X, paseo y avisos OK\n");
 }
 '''
 

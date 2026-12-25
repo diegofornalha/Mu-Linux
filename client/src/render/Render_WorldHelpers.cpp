@@ -21,6 +21,7 @@
 #include "render/MaterialVisuals.h"
 #include "platform/IInput.h"
 #include "render/Camera3D.h"
+#include "render/CameraTour.h"
 #include "render/FirstPerson.h"
 #include "render/EquipmentVisuals.h"
 #include "game/entity/ObjectPose.h"
@@ -1151,17 +1152,18 @@ bool __cdecl MoveMainCamera(void) {
         // DESVIACION: la vista elegida, girada e inclinada (Camera3D.h); en la normal
         // suma 0, y es la cuenta de siempre: 1000 atrás, 850 arriba y -48.5 de pitch.
         const CameraView::Offset view = gCamera3D.StepView();
+        const float* focus = CameraTour::Focus();    // el héroe, o por dónde va el paseo
         // DESVIACION: el binario usa 2000; con el FOV de 50 las esquinas de
         // arriba quedan más allá del plano lejano y se ven en negro: crece lo justo
         // para que lleguen al suelo.  El rayo del ratón sigue con 2000
         // (kScreenVectorDepth).
-        CameraViewFar = 3000.0f * FarPlaneToGround(*(float*)(Hero + 24) - 150.0f);
+        CameraViewFar = 3000.0f * FarPlaneToGround(focus[2] - 150.0f);
         // DESVIACION: inclinada hacia el horizonte el borde lo tapa la niebla
         // (Render_Scene3D), y vale la distancia de dibujado que eligió el jugador.  Más
         // allá del alcance normal sólo se dibuja el terreno (DrawDistance).
         const float horizon = gCamera3D.StepHorizon(), range = gCamera3D.HorizonRange(), scale = gUserSettings.DrawDistanceScale();
         if (horizon > 0.0f) CameraViewFar += (range * scale - CameraViewFar) * horizon;
-        DrawDistance::Set(*(float*)(Hero + 16), *(float*)(Hero + 20), horizon > 0.0f && scale > 1.0f ? range * 1.25f : 0.0f);
+        DrawDistance::Set(focus[0], focus[1], horizon > 0.0f && scale > 1.0f ? range * 1.25f : 0.0f);
         CameraDistance = 1000.0f;                    // CameraDistance
         gCamera3D.Place(view);                       // pitch después de la posición
     }

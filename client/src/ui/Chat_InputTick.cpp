@@ -42,6 +42,7 @@
 #include "ui/AccountWindow.h"
 #include "ui/DuelWindow.h"
 #include "game/core/KeyboardControls.h"
+#include "render/CameraTour.h"
 
 
 // Inventory grid base — used by section 11 (Q/W/E quick-use sound feedback).
@@ -897,6 +898,9 @@ void __cdecl Chat_InputTick(void)
         // KeyState locals for Q=81, W=87, E=69 — using existing edge-tracking globals
         static BYTE s_qweEdge[3] = {0,0,0};
         for (int i = 0; i < 3; ++i) {
+            // DESVIACION: en la vista de lejos, sin pelear y con la vida llena la Q es del
+            // paseo (CameraTour.h, HUD_HotkeyTick).
+            if (i == 0 && CameraTour::TakesKey()) { s_qweEdge[0] = 1; continue; }
             SHORT sv = Platform::GetInput().KeyState(qwe[i].vk);
             if (qwe[i].vk == 'R' && (InventoryOpened || ShopOpened)) sv = 0;
             if (i == 1) sv |= Platform::GetInput().KeyState(Platform::PadPotionKey);

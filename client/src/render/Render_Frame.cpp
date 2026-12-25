@@ -219,6 +219,7 @@
 #include "assets/data/ContentCatalog.h"
 #include "app/config/UserSettings.h"
 #include "render/Camera3D.h"
+#include "render/CameraTour.h"
 #include "render/FirstPerson.h"
 #include "ui/HealthBar.h"
 #include "render/Render.h"
@@ -515,15 +516,13 @@ void Render_Scene3D(void)
     // Cámara autoritativa preparada al finalizar el paso de simulación.
     float camPos[3];
     if (Hero) {
-        BYTE* hero = (BYTE*)Hero;
         // Nuestro port actual de MoveMainCamera no reconstruye todavía el
         // bool "spectator/start-position" del binario original y devuelve true
         // siempre en gameplay normal. Usar +0x170 acá rompe el frustum de los
         // scene objects del world (terrain chunks visibles pero object cull=0).
         // Hasta portar ese retorno 1:1, el frustum debe seguir al Hero real.
-        camPos[0] = *(float*)(hero + 0x10);
-        camPos[1] = *(float*)(hero + 0x14);
-        camPos[2] = *(float*)(hero + 0x18);
+        // DESVIACION: o a donde vaya el paseo (CameraTour.h).
+        std::memcpy(camPos, CameraTour::Focus(), sizeof(camPos));
     } else {
         camPos[0] = camPos[1] = camPos[2] = 0.0f;
     }
@@ -567,10 +566,8 @@ void Render_Scene3D(void)
     // DESVIACION: iluminación mejorada (opciones de Iluminación, WebGPU). El
     // perfil del mapa sale de LightingProfiles (tabla + maps.toml), según la
     // zona en que esté el héroe.
-    const float heroX = Hero ? AsObject(Hero)->Position[0] : 0.0f;
-    const float heroY = Hero ? AsObject(Hero)->Position[1] : 0.0f;
     const LightingProfiles::Look& lightLook =
-        LightingProfiles::Current(worldId, HeroTile, (int)(heroX * 0.01f), (int)(heroY * 0.01f));
+        LightingProfiles::Current(worldId, HeroTile, (int)(camPos[0] * 0.01f), (int)(camPos[1] * 0.01f));
     const float effectTime = (float)(std::fmod((double)WorldTime, 3600000.0) / 1000.0);
     const int dynamicLights = gUserSettings.GetDynamicLights();
     const int lightMode = dynamicLights == 2 ? 1 : 0;
@@ -590,7 +587,7 @@ void Render_Scene3D(void)
         light.sunShadow = lightLook.sunShadow;
         light.shadowSoftness = lightLook.shadowSoftness;
         light.time = effectTime;
-        light.focus[0] = heroX; light.focus[1] = heroY;
+        light.focus[0] = camPos[0]; light.focus[1] = camPos[1];
         Gfx::Lighting(light);
     }
 
@@ -616,8 +613,7 @@ void Render_Scene3D(void)
         Gfx::WaterLook look;
         if (WaterProfiles::Current(worldId, waterMask, look))
         {
-            const float focus[2] = {Hero ? AsObject(Hero)->Position[0] : 0.0f, Hero ? AsObject(Hero)->Position[1] : 0.0f};
-            Gfx::WorldWater(waterMask, (float)(std::fmod((double)WorldTime, 3600000.0) / 1000.0), look, focus);
+            Gfx::WorldWater(waterMask, (float)(std::fmod((double)WorldTime, 3600000.0) / 1000.0), look, camPos);
         }
     } else {
         WaterProfiles::DisableCarve();
