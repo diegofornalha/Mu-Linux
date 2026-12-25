@@ -190,6 +190,7 @@ double frameAcc, serverAcc;
 int minFrame, maxFrame;
 float keyX, keyY;
 bool keyPressed;
+float spin;   // grados que gira la vista en cada paso
 std::vector<double> lateness;
 
 // La curva del andador corta las esquinas, también con el camino de un click: se
@@ -227,6 +228,7 @@ void Tick() {
         }
     }
     frameAcc -= 40.0;
+    if (spin != 0.0f) CameraAngle[2] = std::remainder(CameraAngle[2] + spin, 360.0f);
     Walker();
     DirectWalk::Tick(reinterpret_cast<unsigned char*>(hero), keyX, keyY, keyPressed);
     keyPressed = false;
@@ -316,6 +318,35 @@ void AnyAngle() {
     std::printf("DirectWalk: hacia cualquier ángulo se aparta %.2f casillas como mucho, y la vista %.2f\n", worst * 0.01f, sway * 0.01f);
 }
 
+// Primera persona: caminar girando la vista sin parar.  Cada tramo nuevo le cuesta
+// saldo al server.
+void LookAround() {
+    scene = "caminando y girando la vista";
+    std::memset(TerrainWall, 0, sizeof(TerrainWall));
+    minFrame = 8; maxFrame = 24; latency = 40; jitter = 0;
+    double lowest = 2000;
+    for (float s : { 12.0f, 15.0f, 16.0f })
+        for (int rate : { 1, 2, 3, 4, 6, 9, 15, 30 })   // grados por paso de 40 ms
+            for (int swing : { 0, 40, 90 }) {
+                speed = s;
+                CameraAngle[2] = 0.0f;
+                Start(128, 128, 29);
+                Hold(0, -1);
+                float yaw = 0.0f, way = 1.0f;
+                for (int i = 0; i < 600; ++i) {
+                    yaw += rate * way;
+                    if (swing && std::fabs(yaw) >= swing) way = yaw > 0 ? -1.0f : 1.0f;
+                    CameraAngle[2] = std::remainder(yaw, 360.0f);
+                    Tick();
+                }
+                lowest = std::min(lowest, server.lowest);
+                ReleaseAndCheck(true);
+                Require(server.dropped == 0, "tramos a menos de 100 ms");
+            }
+    CameraAngle[2] = -45.0f;
+    std::printf("DirectWalk: girando la vista sin parar el saldo no baja de %.0f ms\n", lowest);
+}
+
 // Un toque corto es un paso de una casilla, siempre.
 void Taps() {
     scene = "toques cortos";
@@ -403,6 +434,7 @@ void Play(int round, bool bursty) {
     int x = 128, y = 128;
     TerrainWall[y * 256 + x] &= ~(4 | 8);
     CameraAngle[2] = round % 4 == 3 ? (float)(Random(360) - 180) : -45.0f;
+    spin = round % 8 == 7 ? (Random(130) - 65) * 0.1f : 0.0f;
     minFrame = round % 5 == 0 ? 30 : 7;
     maxFrame = round % 5 == 0 ? 75 : 20;   // de 13 a 140 cuadros por segundo
     latency = 10 + Random(150);
@@ -448,12 +480,14 @@ void Play(int round, bool bursty) {
         }
     }
     ReleaseAndCheck(!bursty);
+    spin = 0.0f;
     if (!bursty) Require(server.dropped == 0, "tramos a menos de 100 ms");
 }
 
 int main() {
     Straight();
     AnyAngle();
+    LookAround();
     Taps();
     Turns();
     Slower();

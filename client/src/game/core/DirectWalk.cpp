@@ -31,7 +31,7 @@ struct
     // ya es otro (un click, un ataque, la caminata del mapa).
     bool active = false;
     bool fromStanding = false;
-    float facing = 0.0f;
+    float facing = 0.0f, stick = 0.0f;   // en el mundo, y la que se pidió en la pantalla
     int  count = 0;
     BYTE x[15] = {}, y[15] = {};
     float side[15] = {};         // WalkDirection::Along, en cada casilla
@@ -168,7 +168,7 @@ bool SendPath(unsigned char* ent, Step step)
 }
 
 // substep: por dónde entra al tramo (ver Advance).
-void Send(unsigned char* ent, float facing, int count, const BYTE* x, const BYTE* y, const float* side, BYTE substep)
+void Send(unsigned char* ent, float facing, float stick, int count, const BYTE* x, const BYTE* y, const float* side, BYTE substep)
 {
     CHARACTER* hero = AsCharacter(ent);
     const bool standing = hero->Movement == 0;
@@ -187,6 +187,7 @@ void Send(unsigned char* ent, float facing, int count, const BYTE* x, const BYTE
     s_walk.active = true;
     s_walk.fromStanding = standing;
     s_walk.facing = facing;
+    s_walk.stick = stick;
     s_walk.count = count;
     memcpy(s_walk.x, x, count);
     memcpy(s_walk.y, y, count);
@@ -269,8 +270,9 @@ bool OrderComesFirst(const CHARACTER* hero, bool owned, bool pressed)
     return s_orderFirst;
 }
 
-// Busca el tramo siguiente y lo manda si hace falta.  again: el último no llegó.
-void Advance(unsigned char* ent, CHARACTER* hero, bool owned, float facing, bool again)
+// Busca el tramo siguiente y lo manda si hace falta.  stick: la dirección pedida, en la
+// pantalla.  again: el último no llegó.
+void Advance(unsigned char* ent, CHARACTER* hero, bool owned, float facing, float stick, bool again)
 {
     const bool walking = owned && s_walk.phase == s_walk.Walking;
     const bool sameWay = walking && WalkDirection::Apart(s_walk.facing, facing) < KeepDirection;
@@ -282,6 +284,10 @@ void Advance(unsigned char* ent, CHARACTER* hero, bool owned, float facing, bool
     // Siguiendo derecho sale de la casilla que está pisando; para doblar, de la que
     // tiene más cerca.
     const bool fromBehind = p.progress <= (sameWay ? 0.2f : 0.5f);
+    // Girando la vista la dirección cambia todo el tiempo, y cada tramo le cuesta al
+    // server: se dobla al llegar a cada casilla.  Por las teclas, enseguida.
+    if (walking && !sameWay && !again && p.progress > 0.2f && WalkDirection::Apart(s_walk.stick, stick) < KeepDirection)
+        return;
     const int startX = fromBehind ? p.behindX : p.aheadX, startY = fromBehind ? p.behindY : p.aheadY;
     // Sigue por la misma recta, o por la que pasa por donde iba.
     const int start = hero->PathCurrent + (fromBehind ? 0 : 1);
@@ -302,7 +308,7 @@ void Advance(unsigned char* ent, CHARACTER* hero, bool owned, float facing, bool
     // cuatro subpasos), sin pasar antes por el centro de la vieja: responde enseguida.
     // Siguiendo derecho no vuelve al primero si ya lo pasó.
     const BYTE substep = hero->Movement == 0 ? 0 : !sameWay ? 2 : fromBehind && p.progress > 0.05f ? 1 : 0;
-    if (CanSend()) Send(ent, facing, count, x, y, side, substep);
+    if (CanSend()) Send(ent, facing, stick, count, x, y, side, substep);
 }
 }
 
@@ -396,7 +402,8 @@ void DirectWalk::Tick(unsigned char* ent, float x, float y, bool pressed)
             SelectedCharacter = -1;
         }
         if (!s_refused && !IsBusy(hero))
-            Advance(ent, hero, owned, WalkDirection::OnScreen(x, y, FirstPerson::ControlYaw()), lost);
+            Advance(ent, hero, owned, WalkDirection::OnScreen(x, y, FirstPerson::ControlYaw()),
+                    WalkDirection::AngleOf(x, y), lost);
     } else if (owned) {
         BeginStop(hero);
     }
