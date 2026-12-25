@@ -195,7 +195,7 @@ void Simulation_PrepareStep()
     Equipment_BeginStep();
     WorldEffects_BeginStep();
     MoltSilhouette_BeginStep();
-    if (SceneFlag != 5) FirstPerson::TickInput(true);   // fuera del mapa, suelta el mouse
+    if (SceneFlag != 5) FirstPerson::TickInput(true, true);   // fuera del mapa, suelta el mouse
     camera.valid=false;
     if (!SceneReady() || !CharactersClient || !Models) return;
     if (SceneFlag==4) SceneCharSelect_PrepareLighting();

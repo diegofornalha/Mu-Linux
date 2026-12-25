@@ -283,13 +283,17 @@ void Straight() {
         }
 }
 
-// Primera persona: con la vista en cualquier ángulo la W va hacia donde se mira.
+// Con la cámara en cualquier ángulo la W va hacia donde se mira: derecho, de frente, a la
+// velocidad de siempre, y sin que el server tenga que perdonar nada.
 void AnyAngle() {
-    scene = "vista en cualquier ángulo";
+    scene = "cámara en cualquier ángulo";
     std::memset(TerrainWall, 0, sizeof(TerrainWall));
-    speed = 15.0f; minFrame = 8; maxFrame = 24; latency = 40; jitter = 0;
-    float worst = 0.0f, sway = 0.0f;
+    minFrame = 8; maxFrame = 24; latency = 40; jitter = 0;
+    float worst = 0.0f, sway = 0.0f, tilted = 0.0f;
+    double lowest = 2000;
+    for (float s : { 12.0f, 15.0f, 16.0f })
     for (int yaw = -180; yaw < 180; yaw += 5) {
+        speed = s;
         CameraAngle[2] = (float)yaw;
         Start(128, 128, 17);
         Hold(0, -1);
@@ -300,7 +304,12 @@ void AnyAngle() {
             const float dx = hero->Object.Position[0] - x, dy = hero->Object.Position[1] - y;
             const float ahead = dx * std::sin(a) + dy * std::cos(a), side = dx * std::cos(a) - dy * std::sin(a);
             worst = std::max(worst, std::fabs(side));
-            Require(std::fabs(side) < 60.0f, "se aparta de donde se mira");
+            Require(std::fabs(side) < 8.0f, "se aparta de donde se mira");
+            if (i > 12) {
+                const float off = Apart(hero->Object.Angle[2], 180.0f - yaw);
+                tilted = std::max(tilted, off);
+                Require(off < 12.0f, "camina de costado");
+            }
             before = ahead;
             // La vista (FirstPerson::EndStep) va por la recta.
             float driftX, driftY;
@@ -310,12 +319,45 @@ void AnyAngle() {
             sway = std::max(sway, std::fabs((eyeX - x) * std::cos(a) - (eyeY - y) * std::sin(a)));
             Require(sway < 6.0f, "la vista se balancea");
         }
-        Require(before > 0.86f * speed * 249, "camina más lento que con el mouse");
+        Require(before > 0.93f * speed * 249, "camina más lento que con el mouse");
+        lowest = std::min(lowest, server.lowest);
         ReleaseAndCheck(true);
         Require(server.dropped == 0, "tramos a menos de 100 ms");
     }
     CameraAngle[2] = -45.0f;
-    std::printf("DirectWalk: hacia cualquier ángulo se aparta %.2f casillas como mucho, y la vista %.2f\n", worst * 0.01f, sway * 0.01f);
+    std::printf("DirectWalk: hacia cualquier ángulo se aparta %.2f casillas como mucho (la vista, %.2f), el cuerpo %.0f grados, y el saldo no baja de %.0f ms\n",
+                worst * 0.01f, sway * 0.01f, tilted, lowest);
+}
+
+// Con la cámara de siempre los ocho lados pasan por el centro de cada casilla, y contra una
+// pared también con cualquier otro ángulo.
+void Centers() {
+    scene = "de centro en centro";
+    speed = 15.0f; minFrame = 8; maxFrame = 24; latency = 40; jitter = 0;
+    const auto offCenter = [] {
+        const float x = hero->Object.Position[0] * 0.01f - 0.5f, y = hero->Object.Position[1] * 0.01f - 0.5f;
+        return std::min(std::fabs(x - std::round(x)), std::fabs(y - std::round(y))) * 100.0f;
+    };
+    std::memset(TerrainWall, 0, sizeof(TerrainWall));
+    for (const auto& key : Keys) {
+        if (key[0] == 0 || key[1] == 0) continue;            // en diagonal a las casillas
+        Start(128, 128, 19);
+        Hold(key[0], key[1]);
+        for (int i = 0; i < 150; ++i) { Tick(); Require(offCenter() < 0.01f, "no va por el centro"); }
+        ReleaseAndCheck(true);
+    }
+    // Un pasillo de una casilla a lo largo de x.
+    std::memset(TerrainWall, 4, sizeof(TerrainWall));
+    for (int x = 100; x < 220; ++x) TerrainWall[128 * 256 + x] = 0;
+    for (int yaw = 60; yaw <= 120; yaw += 4) {
+        CameraAngle[2] = (float)yaw;
+        Start(104, 128, 19);
+        Hold(0, -1);
+        for (int i = 0; i < 200; ++i) { Tick(); Require(std::fabs(hero->Object.Position[1] - 12850.0f) < 0.01f, "se arrima a la pared"); }
+        Require(hero->Object.Position[0] > 10450.0f + 0.9f * speed * 199, "se frena en el pasillo");
+        ReleaseAndCheck(true);
+    }
+    CameraAngle[2] = -45.0f;
 }
 
 // Primera persona: caminar girando la vista sin parar.  Cada tramo nuevo le cuesta
@@ -487,6 +529,7 @@ void Play(int round, bool bursty) {
 int main() {
     Straight();
     AnyAngle();
+    Centers();
     LookAround();
     Taps();
     Turns();
@@ -524,10 +567,10 @@ def main():
     angles = read_source("src/scenes/Scene_CharSelect_Nav.cpp")
     path = read_source("src/game/path/Path_Legacy.cpp")
     source = "\n".join([
-        code("src/game/core/WalkDirection.h"), FIXTURE,
+        code("src/game/core/WalkDirection.h"), FIXTURE, code("src/game/core/DirectWalk.h"),
         function(angles, "CreateAngle"), function(angles, "TurnAngle2"),
         function(path, "FarAngle"), function(path, "MovePath_IDA_0043EA20"),
-        code("src/game/core/DirectWalk.h"), code("src/game/core/DirectWalk.cpp"),
+        code("src/game/core/DirectWalk.cpp"),
         "using namespace WalkDirection;", MAIN.replace("ROUNDS", str(args.rounds))])
     with tempfile.TemporaryDirectory(prefix="mu-direct-walk-") as temp:
         print(build_and_run(Path(temp) / "current", source, args), end="")

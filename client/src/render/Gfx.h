@@ -128,14 +128,11 @@ void SetShadowCasting(bool enabled);
 // Marca los objetos del mapa: donde el agua se redibuja (Noria, Devias) los
 // aditivos, que no escriben profundidad, se dibujan encima de ella.
 void SetMapObjects(bool active);
-// DESVIACION: niebla por profundidad (opción). Con la opción activa la escena
-// se marca aunque no haya sombras. Atmosphere se fija por cuadro, antes de
-// EndShadowScene: mode 0 nada, 1 bruma de distancia, 2 bajo el agua (absorbe
-// primero el rojo); start = distancia desde la que empieza.
-void SetDepthFog(bool enabled);
-// La primera persona la lleva siempre: tapa el borde de lo dibujado.  Se fija por
-// cuadro.
-void ForceDepthFog(bool wanted);
+// DESVIACION: niebla por profundidad, cuando se ve el horizonte: tapa el borde de lo
+// dibujado. Con ella la escena se marca aunque no haya sombras. Se fija por cuadro, y
+// también Atmosphere, antes de EndShadowScene: mode 0 nada, 1 bruma de distancia, 2
+// bajo el agua (absorbe primero el rojo); start = distancia desde la que empieza.
+void SetDepthFog(bool wanted);
 bool DepthFog();
 void Atmosphere(int mode, const float color[3], float density, float start);
 // DESVIACION (prueba): mar con olas, Fresnel y brillo del sol sobre el plano

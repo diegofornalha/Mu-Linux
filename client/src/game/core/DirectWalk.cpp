@@ -35,6 +35,7 @@ struct
     int  count = 0;
     BYTE x[15] = {}, y[15] = {};
     float side[15] = {};         // WalkDirection::Along, en cada casilla
+    float offX[15] = {}, offY[15] = {};   // del centro de cada una a la recta (OntoLine)
     // Stopping: se soltó y falta avisarle al server en qué casilla para.
     enum { Walking, Stopping, Stopped } phase = Walking;
     int  stopX = 0, stopY = 0;
@@ -51,6 +52,12 @@ struct { BYTE current = 0, substep = 0, count = 0, x[15] = {}, y[15] = {}; } s_o
 struct Sent { bool waiting = false; int x = 0, y = 0; DWORD since = 0; } s_sent[4];
 int   s_newest = 0;
 float s_roundTrip = 100.0f, s_unsteady = 10.0f;
+
+// El server cobra 250 ms por casilla y fía hasta 2 s: pasado eso devuelve al héroe atrás.
+// Dando vueltas en redondo por la recta se va por adentro de las casillas, y se pasan más
+// rápido que eso.  Lo que queda se lleva acá, y si baja se va por el centro (PutOnLine).
+constexpr float TileMs = 250.0f, MaxCreditMs = 2000.0f, LineCreditMs = 1500.0f;
+struct { float left = MaxCreditMs; DWORD since = 0; int x = 0, y = 0; } s_credit;
 
 DWORD s_lastSend = 0;            // último tramo
 DWORD s_lastOther = 0;           // último camino de otro
@@ -83,6 +90,17 @@ bool OwnsPath(const CHARACTER* hero)
     return s_walk.active && hero->Movement != 0 && hero->PathNum == s_walk.count
         && memcmp(hero->PathX, s_walk.x, s_walk.count) == 0
         && memcmp(hero->PathY, s_walk.y, s_walk.count) == 0;
+}
+
+void CountTiles(const CHARACTER* hero)
+{
+    const int x = abs(hero->PositionX - s_credit.x), y = abs(hero->PositionY - s_credit.y), tiles = x > y ? x : y;
+    s_credit.left += (float)(Now() - s_credit.since);
+    if (tiles > 4 || s_credit.left > MaxCreditMs) s_credit.left = MaxCreditMs;
+    if (tiles <= 4) s_credit.left -= tiles * TileMs;
+    s_credit.since = Now();
+    s_credit.x = hero->PositionX;
+    s_credit.y = hero->PositionY;
 }
 
 // Mira el camino de otro que está en curso.  Uno nuevo es un paquete recién mandado:
@@ -139,11 +157,12 @@ Place Locate(const CHARACTER* hero)
     if (hero->PathCurrent >= hero->PathNum) return p;
     p.behindX = hero->PathX[hero->PathCurrent];
     p.behindY = hero->PathY[hero->PathCurrent];
-    const float dx = (p.aheadX - p.behindX) * 100.0f, dy = (p.aheadY - p.behindY) * 100.0f;
-    const float length2 = dx * dx + dy * dy;
+    float fromX = CenterOf(p.behindX), fromY = CenterOf(p.behindY), toX = CenterOf(p.aheadX), toY = CenterOf(p.aheadY);
+    DirectWalk::OntoLine(hero->PathCurrent, fromX, fromY);
+    DirectWalk::OntoLine(hero->PathCurrent + 1, toX, toY);
+    const float dx = toX - fromX, dy = toY - fromY, length2 = dx * dx + dy * dy;
     if (length2 > 0.0f)
-        p.progress = ((hero->Object.Position[0] - CenterOf(p.behindX)) * dx
-                    + (hero->Object.Position[1] - CenterOf(p.behindY)) * dy) / length2;
+        p.progress = ((hero->Object.Position[0] - fromX) * dx + (hero->Object.Position[1] - fromY) * dy) / length2;
     return p;
 }
 
@@ -165,6 +184,24 @@ bool SendPath(unsigned char* ent, Step step)
     s_newest = (s_newest + 1) % (int)std::size(s_sent);
     s_sent[s_newest] = { true, hero->PathX[hero->PathNum - 1], hero->PathY[hero->PathNum - 1], s_lastSend };
     return true;
+}
+
+// De cada casilla del tramo a la recta.  Al lado de una pared se va por el centro: la
+// recta la rozaría, y contra ella el héroe se desliza.  También si falta saldo.
+void PutOnLine(float facing)
+{
+    const float angle = facing * 0.017453292f, rightX = cosf(angle), rightY = sinf(angle);
+    for (int i = 0; i < s_walk.count; ++i) {
+        const int x = s_walk.x[i], y = s_walk.y[i];
+        const float offX = s_walk.side[i] * -100.0f * rightX, offY = s_walk.side[i] * -100.0f * rightY;
+        const int besideX = (offX > 1.0f ? x + 1 : offX < -1.0f ? x - 1 : x) & 255;
+        const int besideY = (offY > 1.0f ? y + 1 : offY < -1.0f ? y - 1 : y) & 255;
+        const bool open = (besideX != x || besideY != y) && s_credit.left > LineCreditMs
+            && CanStep(s_walk.x[0], s_walk.y[0], besideX, y) && CanStep(s_walk.x[0], s_walk.y[0], x, besideY)
+            && CanStep(s_walk.x[0], s_walk.y[0], besideX, besideY);
+        s_walk.offX[i] = open ? offX : 0.0f;
+        s_walk.offY[i] = open ? offY : 0.0f;
+    }
 }
 
 // substep: por dónde entra al tramo (ver Advance).
@@ -192,6 +229,7 @@ void Send(unsigned char* ent, float facing, float stick, int count, const BYTE* 
     memcpy(s_walk.x, x, count);
     memcpy(s_walk.y, y, count);
     memcpy(s_walk.side, side, count * sizeof(*side));
+    PutOnLine(facing);
     s_walk.phase = s_walk.Walking;
 }
 
@@ -316,6 +354,16 @@ bool DirectWalk::Wanted() { return s_wanted; }
 
 bool DirectWalk::JustSent() { return !Waited(s_lastSend); }
 
+void DirectWalk::OntoLine(int point, float& x, float& y)
+{
+    const CHARACTER* hero = AsCharacter(Hero);
+    if (point < 0 || point >= s_walk.count || !OwnsPath(hero)) return;
+    // Yendo ya hacia la última, para en el centro.
+    if (point == s_walk.count - 1 && hero->PathCurrent >= point - 1) return;
+    x += s_walk.offX[point];
+    y += s_walk.offY[point];
+}
+
 void DirectWalk::Drift(float& x, float& y)
 {
     x = y = 0.0f;
@@ -369,6 +417,7 @@ void DirectWalk::Tick(unsigned char* ent, float x, float y, bool pressed)
         s_order = 0;
         s_orderFirst = false;
     }
+    CountTiles(hero);
     s_wanted = x * x + y * y >= 0.09f;
     if (pressed || !s_wanted) s_refused = false;
     // El server lo está llevando a otra casilla (0x11): lo que se le iba a avisar

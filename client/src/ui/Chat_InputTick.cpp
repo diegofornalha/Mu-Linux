@@ -452,8 +452,8 @@ void __cdecl Chat_InputTick(void)
         }
         if (edge != 0) continue;
         edge = 1;
-        // DESVIACION: con el chat cerrado las flechas caminan.
-        if (!InputEnable && KeyboardControls::Enabled()) continue;
+        // DESVIACION: con el chat cerrado las flechas giran la cámara (Camera3D.h).
+        if (!InputEnable && !gWindow.IsTouchHud()) continue;
         // DESVIACION (Fase 4): con el chat abierto y el foco en el campo del
         // mensaje, las flechas recorren los últimos mensajes enviados. Con el
         // foco en el nombre (Tab) siguen con los nombres de susurro.

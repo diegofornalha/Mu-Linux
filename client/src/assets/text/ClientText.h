@@ -184,8 +184,8 @@ enum class ClientTextId {
     ViewNormal,
     ViewNear,
     ViewFar,
-    Camera3DOn,
-    Camera3DOff,
+    MouseTurnsOn,
+    MouseTurnsOff,
     CameraRestored,
     WalkMode,
     WalkMouseAndKeyboard,
@@ -205,6 +205,11 @@ enum class ClientTextId {
     LookSpeed,
     ClickToLook,
     HelpLook,
+    // Las flechas y el mouse giran la cámara (Camera3D.h).
+    NoticeTurn,
+    HelpTurn,
+    // La de la tabla del server todavía nombra la tecla F10.
+    SkyOption,
     Count
 };
 // Los textos salen del server (F3/F0, tabla 4, Data/Text/<idioma>/Client.txt).

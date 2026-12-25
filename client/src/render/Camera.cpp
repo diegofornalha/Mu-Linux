@@ -311,7 +311,7 @@ void __cdecl Camera_ProjectWorldToScreen(float *param_1,int *param_2,int *param_
 
   // Perspective divide (eye-space → NDC → window pixels)
   // DESVIACION: IDA sólo descarta el 0; lo que queda detrás de la cámara (primera
-  // persona, o F10 muy inclinada) salía espejado en la pantalla.
+  // persona, o la cámara baja) salía espejado en la pantalla.
   if (TPos[2] >= 0.0f) { *param_2 = -1000; *param_3 = -1000; return; }
   float invZ = 1.0f / TPos[2];
   int sx = (int)ViewportCenterX - (int)(TPos[0] * invZ / PerspectiveX);
@@ -381,7 +381,7 @@ void __cdecl GL_BeginViewport(int param_1,int param_2,int param_3,int param_4)
   // propio: conservar esa rama de referencia hasta resolver su almacenamiento.
   // DESVIACION: la niebla del server usa sus distancias por mapa (2000..2700
   // si no las manda), calibradas para el alcance normal; se estiran con el
-  // alcance de la cámara (cámara 3D y distancia de dibujado), si no con el
+  // alcance de la cámara (Camera3D.h y distancia de dibujado), si no con el
   // alcance ampliado tapa todo lo lejano.
   const float fogScale = Ff(CameraViewFar) > 3000.0f ? Ff(CameraViewFar) / 3000.0f : 1.0f;
   float fogStart, fogEnd;

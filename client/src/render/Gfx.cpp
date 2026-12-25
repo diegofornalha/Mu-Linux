@@ -211,12 +211,11 @@ bool TextureBicubic() { return bicubic; }
 namespace { int multisample = 0; }
 void SetMultisample(int samples) { multisample = samples; }
 int Multisample() { return multisample; }
-namespace { bool shadowMaps = false, depthFog = false, depthFogForced = false; float shadowStrength = 0.5f; bool shadowScene = false; bool sceneEffects = false; }
+namespace { bool shadowMaps = false, depthFog = false; float shadowStrength = 0.5f; bool shadowScene = false; bool sceneEffects = false; }
 void SetShadowMaps(bool enabled, float strength) { shadowMaps = enabled; shadowStrength = strength; }
 bool ShadowMaps() { return shadowMaps && GfxDevice::SupportsShadowMaps(); }
-void SetDepthFog(bool enabled) { depthFog = enabled; }
-void ForceDepthFog(bool wanted) { depthFogForced = wanted; }
-bool DepthFog() { return (depthFog || depthFogForced) && GfxDevice::SupportsShadowMaps(); }
+void SetDepthFog(bool wanted) { depthFog = wanted; }
+bool DepthFog() { return depthFog && GfxDevice::SupportsShadowMaps(); }
 bool SceneEffectsSupported() { return RenderBackend::IsWebGPU() && GfxDevice::SupportsShadowMaps(); }
 void SetSceneEffects(bool wanted) { sceneEffects = wanted; }
 void BeginShadowScene(const float focus[3]) {

@@ -1,6 +1,7 @@
 // Path_Legacy.cpp
 
 #include "stdafx.h"
+#include "game/core/DirectWalk.h"
 #include "game/core/PathContext.h"
 #include "platform/Text.h"
 void __fastcall FUN_0045aaa0_impl(void *_this, char flags);
@@ -438,6 +439,9 @@ static unsigned int MovePath_IDA_0043EA20(char *ent, char turn)
         if (point > count - 1) point = count - 1;
         x[i] = ((float)*(byte *)(ent + offsetof(CHARACTER, PathX) + point) + 0.5f) * 100.0f;
         y[i] = ((float)*(byte *)(ent + offsetof(CHARACTER, PathY) + point) + 0.5f) * 100.0f;
+        // DESVIACION: con el teclado o el mando el héroe va derecho hacia cualquier
+        // ángulo, no en zigzag de casilla en casilla (DirectWalk.h).
+        if (ent == (char *)Hero) DirectWalk::OntoLine(point, x[i], y[i]);
     }
 
     float targetX = x[1], targetY = y[1];

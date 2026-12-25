@@ -24,9 +24,9 @@ void __cdecl Camera_BuildMouseRay(int param_1, int param_2, float *param_3) {
     // arrays reales: Vector_InverseRotate lee/escribe 3 floats secuenciales.
     // El rayo del mouse (MouseTarget, DAT_083a4110) es un SEGMENTO para
     // CollisionDetectLineToFace: el piso más lejos que su extremo no se puede
-    // clickear. Con la cámara 3D alejada el fondo de la pantalla queda a más de
+    // clickear. Con la cámara lejos el fondo de la pantalla queda a más de
     // 2000 y el personaje no caminaba hacia allá. Para ese rayo se vuelve a la
-    // profundidad del original, CameraViewFar (que la cámara 3D agranda); la
+    // profundidad del original, CameraViewFar (que el DLL agranda); la
     // constante del DLL queda sólo para los items 3D del inventario.
     const float depth = (param_3 == (float*)&DAT_083a4110 && CameraViewFar > kScreenVectorDepth)
                       ? CameraViewFar : kScreenVectorDepth;

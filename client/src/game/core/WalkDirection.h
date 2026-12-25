@@ -34,7 +34,7 @@ inline float AngleOf(float x, float y)
 // la y hacia abajo.  cameraYaw es CameraAngle[2].
 //
 // DESVIACION: IDA gira al héroe con 405 y 315 fijos, que son la cámara del 0.97k
-// a -45 grados.  Con la cámara girada (F10) miraba y caminaba hacia otro lado.
+// a -45 grados.  Con la cámara girada (Camera3D.h) miraba y caminaba hacia otro lado.
 inline float OnScreen(float x, float y, float cameraYaw)
 {
     return Wrap360(180.0f - cameraYaw - AngleOf(x, y));

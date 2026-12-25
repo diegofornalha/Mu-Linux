@@ -168,9 +168,6 @@ public:
     int GetShadows() const { return m_Shadows; }
     float ShadowStrength() const { static const float strength[3] = { 0.0f, 0.35f, 0.55f }; return strength[m_Shadows]; }
     void SetShadows(int level);
-    // DESVIACION: niebla por profundidad ([Window] DepthFog); en caliente.
-    bool GetDepthFog() const { return m_DepthFog; }
-    void SetDepthFog(bool enabled);
     // DESVIACION: iluminación mejorada (sólo WebGPU, en caliente; ver
     // render/LightingProfiles.h). [Window] DynamicLights: 0 apagadas, 1
     // conservadoras (la luz del 0.97k sigue mandando), 2 contrastadas.
@@ -180,7 +177,7 @@ public:
     int GetBloom() const { return m_Bloom; }
     float BloomAmount() const { static const float amount[3] = { 0.0f, 0.35f, 0.65f }; return amount[m_Bloom]; }
     void SetBloom(int level);
-    // [Window] Sky: cielo en los mapas abiertos, con la cámara 3D (F10).
+    // [Window] Sky: cielo en los mapas abiertos, si se ve el horizonte (Camera3D.h).
     bool GetSky() const { return m_Sky; }
     void SetSky(bool enabled);
     // [Window] MountAsPet: en zona segura la montura sigue al personaje como
@@ -199,12 +196,12 @@ public:
     // game/core/KeyboardControls.h).
     int GetWalkMode() const { return m_WalkMode; }
     void SetWalkMode(int mode);
-    // DESVIACION: velocidad con que gira la vista en primera persona, 1..9.
+    // DESVIACION: velocidad con que gira la cámara, 1..9.
     int GetLookSpeed() const { return m_LookSpeed; }
     void SetLookSpeed(int speed);
-    // El aviso de los controles nuevos se muestra una sola vez.
-    bool GetControlsNoticeShown() const { return m_ControlsNoticeShown; }
-    void SetControlsNoticeShown();
+    // Cada aviso de los controles nuevos se muestra una sola vez (el último mostrado).
+    int GetControlsNotice() const { return m_ControlsNotice; }
+    void SetControlsNotice(int version);
     // DESVIACION: vista de la cámara y distancia en porcentaje de la normal
     // (render/CameraView.h).  La cambia gCamera3D.
     int GetCameraView() const { return m_CameraView; }
@@ -218,9 +215,9 @@ public:
     // el mar original del 0.97k.
     bool GetWorldWater() const { return m_WorldWater; }
     void SetWorldWater(bool enabled);
-    // DESVIACION: distancia de dibujado ([Window] DrawDistance): con la cámara
-    // 3D (F10) multiplica su alcance (y con él el terreno que se dibuja); con
-    // la cámara normal no se aplica.
+    // DESVIACION: distancia de dibujado ([Window] DrawDistance): cuando se ve el
+    // horizonte (Camera3D.h) multiplica el alcance, y con él el terreno que se
+    // dibuja; con la cámara de siempre no se aplica.
     int GetDrawDistance() const { return m_DrawDistance; }
     float DrawDistanceScale() const { static const float scale[4] = { 1.0f, 1.5f, 2.0f, 3.0f }; return scale[m_DrawDistance]; }
     void SetDrawDistance(int level);
@@ -290,7 +287,6 @@ private:
     int m_Antialiasing = 0, m_StartupAntialiasing = 0;
     bool m_HDTextures = false, m_StartupHDTextures = false;
     int m_Shadows = 0;
-    bool m_DepthFog = false;
     int m_DynamicLights = 1;
     int m_Bloom = 1;
     bool m_Sky = true;
@@ -298,7 +294,7 @@ private:
     int m_ControlMode = 0;
     int m_WalkMode = WALK_MOUSE_AND_KEYBOARD;
     int m_LookSpeed = 5;
-    bool m_ControlsNoticeShown = false;
+    int m_ControlsNotice = 0;
     int m_CameraView = 0, m_CameraZoom = 100;
     int m_Underwater = 2;
     bool m_WorldWater = true;

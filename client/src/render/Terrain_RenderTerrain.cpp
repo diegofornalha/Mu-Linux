@@ -178,10 +178,9 @@ void __cdecl RenderTerrain(char EditFlag) {
 // tolerancia de bloques y objetos con el producto cruz sin normalizar, así
 // que con un cuadro más grande esa tolerancia se achica y los bloques de
 // 16x16 cerca del borde quedaban afuera (objetos que no aparecían).
-// DESVIACION: con la cámara 3D o la distancia de dibujado ampliada, el corte
-// del frustum con el plano del suelo queda más chico que lo que se ve (cámara
-// alta e inclinada, terreno con relieve) y los costados quedaban sin tiles.
-// Acá el cuadro es el rectángulo que encierra la cámara y las cuatro esquinas
+// DESVIACION: entrando o saliendo de la primera persona, el corte del frustum con
+// el plano del suelo queda más chico que lo que se ve (terreno con relieve) y los
+// costados quedaban sin tiles.  Acá el cuadro es el rectángulo que encierra la cámara y las cuatro esquinas
 // del frustum llevadas hasta donde dibuja la proyección (están al 90 % del
 // alcance, _DAT_005526e8, y la proyección llega al 140 %, _DAT_00552d34), más
 // 800 de margen. Cubre todo lo visible con cualquier inclinación.
@@ -219,18 +218,19 @@ static void CreateFrustrum2D_Footprint()
     FrustrumBoundMinY_1 = TileBound(minY, -4); FrustrumBoundMaxY_1 = TileBound(maxY, 4);
 }
 
-// DESVIACION: desde los ojos se ve un cono hacia adelante, y el rectángulo de arriba
-// encierra el triple.  El cuadro va de 800 detrás de la cámara hasta donde termina la
-// niebla, con el margen de siempre a los costados: alcanza para lo que se gire entre
-// dos pasos.  Mirando hacia abajo termina antes.
-static void CreateFrustrum2D_Eye()
+// DESVIACION: desde los ojos, o con la cámara inclinada hacia el horizonte, se ve un
+// cono hacia adelante, y el rectángulo de arriba encierra el triple.  El cuadro va de
+// 800 detrás de la cámara hasta donde termina la niebla, con el margen de siempre a los
+// costados: alcanza para lo que se gire entre dos pasos.  Desde los ojos, mirando hacia
+// abajo termina antes.
+static void CreateFrustrum2D_Eye(bool eyes)
 {
     const float yaw = CameraAngle[2] * 0.017453292f, down = CameraAngle[0] + 90.0f;
     const float aheadX = sinf(yaw), aheadY = cosf(yaw);       // la derecha es (aheadY, -aheadX)
     const float topX = DAT_07eab1c8 - DAT_07eab1bc, topY = DAT_07eab1cc - DAT_07eab1c0, topZ = DAT_07eab1d0 - DAT_07eab1c4;
     const float spread = sqrtf(topX * topX + topY * topY + topZ * topZ) * 0.5f / (CameraViewFar * 0.9f);
     float reach = CameraViewFar * 0.85f + 400.0f;
-    if (down > 40.0f) reach = (std::min)(reach, 750.0f / tanf((down - 30.0f) * 0.017453292f));
+    if (eyes && down > 40.0f) reach = (std::min)(reach, 750.0f / tanf((down - 30.0f) * 0.017453292f));
     const float behind = 800.0f, wide = reach * spread * 1.25f + 400.0f;
     const float frontX = FrustrumVertex + aheadX * reach, frontY = DAT_07eab1b4 + aheadY * reach;
     const float backX = FrustrumVertex - aheadX * behind, backY = DAT_07eab1b4 - aheadY * behind;
@@ -250,7 +250,8 @@ static void CreateFrustrum2D_Eye()
 static bool CreateFrustrum2D_FromFrustum(const float *ground)
 {
     if (gCamera3D.ShowsHorizon()) {
-        if (FirstPerson::Weight() >= 1.0f) CreateFrustrum2D_Eye();
+        const bool eyes = FirstPerson::Weight() >= 1.0f;
+        if (eyes || !FirstPerson::Showing()) CreateFrustrum2D_Eye(eyes);
         else CreateFrustrum2D_Footprint();
         return true;
     }

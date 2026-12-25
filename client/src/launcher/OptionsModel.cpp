@@ -133,7 +133,7 @@ std::vector<OptionTab> BuildOptionTabs()
 	                              { { 0, "Mouse y teclado (WASD)" }, { 1, "Sólo teclado (WASD)" }, { 2, "Sólo mouse" } }));
 	general.rows.push_back(Values("Vista", Opt::kCameraView,
 	                              { { 0, "Normal" }, { 1, "Cerca" }, { 2, "Lejos" }, { 3, "Primera persona" } }));
-	general.rows.push_back(Values("Velocidad de la mira", Opt::kLookSpeed,
+	general.rows.push_back(Values("Velocidad de giro de la cámara", Opt::kLookSpeed,
 	                              { { 1, "1" }, { 2, "2" }, { 3, "3" }, { 4, "4" }, { 5, "5" }, { 6, "6" }, { 7, "7" }, { 8, "8" }, { 9, "9" } }));
 	general.rows.push_back(LauncherRow("Tamaño del launcher", "Scale",
 	                                   { { "Automático", "0" }, { "100%", "100" }, { "125%", "125" }, { "150%", "150" },
@@ -194,7 +194,6 @@ std::vector<OptionTab> BuildOptionTabs()
 	gfx.rows.push_back(Levels("Nitidez", Opt::kSharpness, { "Apagada", "Baja", "Media", "Alta" }));
 	gfx.rows.push_back(Levels("Antialiasing", Opt::kAntialiasing, { "Apagado", "FXAA", "MSAA 4x", "MSAA 4x + FXAA" }));
 	gfx.rows.push_back(Levels("Sombras", Opt::kShadows, { "Apagadas", "Suaves", "Fuertes" }));
-	gfx.rows.push_back(Toggle("Niebla por profundidad", Opt::kDepthFog));
 	gfx.rows.push_back(Levels("Distancia de dibujado", Opt::kDrawDistance, { "Normal", "x1,5", "x2", "x3" }));
 	gfx.rows.push_back(Levels("Luces dinámicas", Opt::kDynamicLights, { "Apagadas", "Conservadoras", "Contrastadas" }));
 	gfx.rows.push_back(Levels("Bloom", Opt::kBloom, { "Apagado", "Suave", "Fuerte" }));
