@@ -20,6 +20,7 @@ extern "C" void Chat_SendChatLine(const char* text);
 #include "ui/AccountWindow.h"
 #include "game/combat/SkillToggle.h"
 void ChatListBox_AddWheel(int notches);
+bool ChatListBox_UnderCursor();
 
 // Chat_TryAssignMacro -- "/1 texto" guarda una macro en la tecla 1.
 //
@@ -137,7 +138,7 @@ void Input_OnEvent(const Platform::InputEvent& event)
         // Con la cámara 3D activa la rueda es su zoom (DLL Controller.cpp).
         // Fuera de las ventanas y del chat, acerca o aleja la vista.
         if (!EmoteMenu::Wheel(event.wheel / 120) && !gCamera3D.Wheel(event.wheel)) {
-            if (MouseOnWindow || ErrorMessage != MESSAGE_NONE || SceneFlag != 5)
+            if (MouseOnWindow || ChatListBox_UnderCursor() || ErrorMessage != MESSAGE_NONE || SceneFlag != 5)
                 ChatListBox_AddWheel(event.wheel / 120);
             else
                 gCamera3D.WheelView(event.wheel / 120);
