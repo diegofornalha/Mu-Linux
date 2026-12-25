@@ -49,8 +49,10 @@ void Reference(TransformMath::Batch& b) {
             auto* o=mesh.rotatedNormals+i*3;
             OriginalRotate(reinterpret_cast<const float*>(raw+4),b.bones+*reinterpret_cast<const std::int16_t*>(raw)*12,o);
             if(b.lighting) {
-                float lit=(b.direction[1]*o[1]+b.direction[0]*o[0]+b.direction[2]*o[2])*b.coefficients[0]+b.coefficients[1];
-                if(lit<b.coefficients[2])lit=b.coefficients[2];
+                const float facing=b.direction[1]*o[1]+b.direction[0]*o[0]+b.direction[2]*o[2];
+                const float floor=facing*b.coefficients[3]+b.coefficients[2];
+                float lit=facing*b.coefficients[0]+b.coefficients[1];
+                if(lit<floor)lit=floor;
                 mesh.light[i]=lit;
             }
         }
@@ -88,7 +90,7 @@ int main(int argc, char** argv) {
             s.output.data()+(s.vc+s.nc)*3,s.vc,s.nc});count+=s.vc+s.nc;
     }
     TransformMath::Batch batch{meshes.data(),meshes.size(),bones.data(),1.2f,0.7f,
-        {19,-21,33},{0.3f,-1.5f,2},{0.8f,0.4f,0.2f},false,true,true};
+        {19,-21,33},{0.3f,-1.5f,2},{0.8f,0.4f,0.82f,0.16f},false,true,true};
     const unsigned savedMxcsr=_mm_getcsr();const int savedRound=std::fegetround();
     unsigned cases=0;
     for(int rounding : {FE_TONEAREST,FE_DOWNWARD,FE_UPWARD,FE_TOWARDZERO}) {
