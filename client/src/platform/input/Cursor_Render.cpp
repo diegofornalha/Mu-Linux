@@ -42,7 +42,7 @@ void Hint_Render(int y, const char* hint)
     HGDIOBJ oldFont = gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_NORMAL));
     EnableAlphaTest(true);
     Gfx::Color4f(1.0f, 1.0f, 1.0f, 1.0f);
-    m_dwBackColor = 0xD0000000u;    // puede quedar encima de un mensaje del sistema
+    m_dwBackColor = 0xA0000000u;
     m_dwTextColor = 0xFFFFFFFFu;
     RenderCenteredText(320, y, hint);
     m_dwBackColor = back;
@@ -83,7 +83,7 @@ void __cdecl Cursor_Render(void) {
         const float* at = CameraTour::Focus();
         char hint[160];
         Platform::TextFormatSecure(hint, gClientText.Get(ClientTextId::TourHint), (int)(at[0] * 0.01f), (int)(at[1] * 0.01f));
-        Hint_Render(5, hint);
+        Hint_Render(84, hint);    // debajo de los seis renglones de mensajes del sistema
     }
     GL_SetBlendSrcOver('\x01');  // EnableAlphaTest(1)
     Gfx::Color3f(1.0f, 1.0f, 1.0f);
