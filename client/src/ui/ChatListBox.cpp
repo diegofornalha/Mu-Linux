@@ -623,6 +623,14 @@ void ChatListBox_AddWheel(int notches)
     g_ChatLB_WheelTick = Platform::GetTimer().Ticks();
 }
 
+// La ventana del chat abierta, entera: el slot 21 sólo mira la franja de su barra,
+// y sobre el texto la rueda también la mueve.
+bool ChatListBox_UnderCursor()
+{
+    const DWORD* chat = (const DWORD*)DAT_055c9ff0;
+    return g_bUseChatListBox && chat && FUN_0040c490(chat[11], chat[12], chat[13], chat[14], chat[21]);
+}
+
 // Soft helpers — wired to no-ops until the engine sound/keyrepeat is ported.
 static inline void ChatLB_PlayBuffer(int /*id*/, int /*p2*/, int /*p3*/) {}
 static inline void ChatLB_DispatchKey(DWORD* /*self*/, int /*key*/, int /*p2*/, int /*p3*/) {}
@@ -682,7 +690,8 @@ static int __fastcall ChatLB_handleScrollIn(DWORD* self)
     // 20, advanceCursor).  El slot 21 es el ÚNICO que escribe self[48] (el flag
     // "mouse cerca de la barra de chat"), del que dependen el render (slot 24) y
     // el input (slot 26) de los 3 botones popup.
-    if (((FnInt)vt[21])(self)) {
+    const bool hovered = ((FnInt)vt[21])(self) != 0;
+    if (hovered || (self == (DWORD*)DAT_055c9ff0 && ChatListBox_UnderCursor())) {
         // Wheel-scroll accumulator drains here.
         if (g_ChatLB_WheelAccum && Platform::GetTimer().Ticks() - g_ChatLB_WheelTick > 200)
             g_ChatLB_WheelAccum = 0;
@@ -690,7 +699,8 @@ static int __fastcall ChatLB_handleScrollIn(DWORD* self)
             ((FnVoidI)vt[12])(self, 0, -3 * g_ChatLB_WheelAccum);
             g_ChatLB_WheelAccum = 0;
         }
-
+    }
+    if (hovered) {
         if (!MouseLButtonPush || ChatListBox_GetFocusState(self)) {
             // Mouse not pressed — clear ramp counters.
             *(float*)&self[42] = 0.0f;
