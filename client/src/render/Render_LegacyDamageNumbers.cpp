@@ -90,8 +90,8 @@ void __cdecl RenderNumber(float Position[3], int Num, float Color[3],
     }
 
     // DESVIACION (DLL Camera3D.cpp, MyRenderNumber): el binario avanza en
-    // diagonal (+0.5, +0.5) porque la cámara mira siempre a -45 grados; con la
-    // cámara 3D el avance sigue el giro.  Con -45 da exactamente el original.
+    // diagonal (+0.5, +0.5) porque la cámara mira siempre a -45 grados; acá el
+    // avance sigue el giro.  Con -45 da exactamente el original.
     const float yaw = CameraAngle[2] * 0.017453292f;
     const float spacing = Scale * 0.70710678f;
     const float stepX = spacing * cosf(yaw);

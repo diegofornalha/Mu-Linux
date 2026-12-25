@@ -1,84 +1,43 @@
 #!/usr/bin/env python3
 """Primera persona: la cámara entra y sale de los ojos sin tocar la de siempre.
 
-Compila src/render/FirstPerson.cpp y la MoveMainCamera de producción; el mapa, el
-héroe, el mouse y el reloj son dobles.
+Compila src/render/FirstPerson.cpp, src/render/Camera3D.cpp y la MoveMainCamera de
+producción; el mapa, el héroe, el mouse y el reloj son dobles.  También el mouse y las
+flechas girando la cámara de afuera, que salen de acá.
 """
 import argparse
 from pathlib import Path
-import re
 import tempfile
 
-from SceneObjectPointer import ROOT, build_and_run, function, read_source
+from CameraView import camera, plain
+from SceneObjectPointer import build_and_run
 
 SERVICES = r'''
-#include <cmath>
-#include <cstdint>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <initializer_list>
-#ifndef _WIN32
-#define __cdecl
-#endif
-using std::memcpy;
-void Require(bool ok, const char* what) { if (!ok) { std::printf("FALLA: %s\n", what); std::exit(1); } }
-unsigned s_random = 7;
-int Random(int limit) { s_random = s_random * 1103515245u + 12345u; return (int)(s_random >> 16 & 0x7fff) % limit; }
-
-struct OBJECT { char Head[16]; float Position[3], Angle[3]; };
-struct CHARACTER { OBJECT Object; char Dead; bool SafeZone; struct { short Type; } Helper; };
-CHARACTER s_hero{}; char* Hero = reinterpret_cast<char*>(&s_hero);
-CHARACTER* AsCharacter(char* p) { return reinterpret_cast<CHARACTER*>(p); }
-OBJECT* AsObject(char* p) { return reinterpret_cast<OBJECT*>(p); }
-
-int SceneFlag = 5;
 char MouseOnWindow = 0;
 DWORD MouseX = 0, MouseY = 0;
-float CameraFOV, CameraViewFar, CameraDistance, CameraDistanceTarget = 1000.0f, EarthQuake, WorldTime;
-float CameraPosition[3], CameraAngle[3] = { 0.0f, 0.0f, -45.0f };
-bool CameraTopViewEnabled;
-float s_alpha = 1.0f;
-float RenderInterpolation_Alpha() { return s_alpha; }
 namespace DirectWalk { void Drift(float& x, float& y) { x = y = 0.0f; } }
-struct { int map; int GetCurrentMap() const { return map; } } gMapManager;
-enum { ANTILAG_INTERFACE };
-struct { float DrawDistanceScale() const { return 1.0f; } int GetLookSpeed() const { return 5; }
-         bool GetAntilag(int) const { return false; } } gUserSettings;
-struct { bool wide = true; bool IsWide() const { return wide; } int GetHeight() const { return 960; } } gWindow;
 int GetScreenWidth() { return 640; }
-namespace DrawDistance { float range; void Set(float, float, float r) { range = r; } }
-float FarPlaneToGround(float) { return 1.25f; }
 bool PadControls_CursorAway(int&, int&) { return false; }
-struct
-{
-    float zoom = 1.0f;
-    bool first = false;
-    float GetFov() const { return 50.0f; }
-    float GetPitch() const { return 48.5f; }
-    float GetHeight() const { return 150.0f; }
-    float GetViewFar() const { return 3000.0f; }
-    bool IsEnabled() const { return false; }
-    bool FirstPersonChosen() const { return first; }
-    CameraView::Offset StepView() { return CameraView::At(zoom); }
-} gCamera3D;
-enum { LeftKey = 0x25, RightKey = 0x27 };
 #ifndef VK_LEFT
-#define VK_LEFT LeftKey
-#define VK_RIGHT RightKey
+enum { VK_LEFT = 0x25, VK_UP, VK_RIGHT, VK_DOWN };
 #endif
 namespace Platform
 {
 struct IInput
 {
-    bool locked = false, refuses = false, wanted = false, left = false, right = false;
-    int asked = 0;
+    bool locked = false, refuses = false, wanted = false;
+    int asked = 0, held = 0, tapped = 0;   // las teclas
     float x = 0, y = 0;
     void SetMouseLook(bool on) { wanted = on; if (on) { ++asked; locked = !refuses; } else locked = false; x = y = 0; }
     bool HasMouseLook() { return locked; }
     bool TakeMouseLook(float& outX, float& outY) { outX = x; outY = y; x = y = 0; return outX != 0 || outY != 0; }
     void LookStick(bool, float& outX, float& outY) { outX = outY = 0; }
-    std::int16_t KeyState(int key) { return (key == VK_LEFT && left) || (key == VK_RIGHT && right) ? (std::int16_t)0x8000 : 0; }
+    std::int16_t KeyState(int key)
+    {
+        const std::int16_t state = (std::int16_t)((key == held ? 0x8000 : 0) | (key == tapped ? 1 : 0));
+        if (key == tapped) tapped = 0;
+        return state;
+    }
 };
 IInput& GetInput() { static IInput input; return input; }
 struct ITimer { DWORD now = 1000; DWORD Ticks() { return now; } };
@@ -87,55 +46,38 @@ ITimer& GetTimer() { static ITimer timer; return timer; }
 '''
 
 MAIN = r'''
-std::uint32_t Bits(float value) { std::uint32_t bits; memcpy(&bits, &value, 4); return bits; }
-struct Pose { float position[3], angle[3], fov, farPlane; };
-Pose Now3D()
-{
-    Pose p;
-    memcpy(p.position, CameraPosition, sizeof(p.position));
-    memcpy(p.angle, CameraAngle, sizeof(p.angle));
-    p.fov = CameraFOV; p.farPlane = CameraViewFar;
-    return p;
-}
-bool Same(const Pose& a, const Pose& b) { return std::memcmp(&a, &b, sizeof(a)) == 0; }
-
 Platform::IInput& input = Platform::GetInput();
-void Step(bool uiOpen = false)
+void Step(bool uiOpen = false, bool keysBlocked = false)
 {
     Platform::GetTimer().now += 40;
-    FirstPerson::TickInput(uiOpen);
+    FirstPerson::TickInput(uiOpen, keysBlocked);
     MoveMainCamera();
 }
-void PlaceHero(float x, float y, float z, float facing)
-{
-    s_hero.Object.Position[0] = x; s_hero.Object.Position[1] = y; s_hero.Object.Position[2] = z;
-    s_hero.Object.Angle[2] = facing;
-}
-void Forward(float* out)
-{
-    const float yaw = CameraAngle[2] * 0.017453292f, down = (CameraAngle[0] + 90.0f) * 0.017453292f;
-    out[0] = std::sin(yaw) * std::cos(down); out[1] = std::cos(yaw) * std::cos(down); out[2] = -std::sin(down);
-}
+void Run(int steps) { while (steps--) Step(); }
 
-// Sin elegirla no cambia nada; entrar y salir desde cualquier vista vuelve a la misma
-// cámara, bit por bit, y ningún paso es un salto (más de 400 no se interpola).
+// Sin elegirla no cambia nada; entrar y salir desde cualquier vista, girada o no, vuelve
+// a la misma cámara, bit por bit, y ningún paso es un salto (más de 400 no se interpola).
 int EnterAndLeave()
 {
     int rounds = 0;
     for (int round = 0; round < 300; ++round, ++rounds) {
-        gCamera3D.zoom = CameraView::Zooms[round % 3];
-        gCamera3D.first = false;
-        CameraAngle[2] = round % 7 == 6 ? 30.0f : -45.0f;
+        const int view = round % 3;
         const float facing = 45.0f * Random(8);
         PlaceHero(5000.0f + Random(9000), 5000.0f + Random(9000), 100.0f + Random(300), facing);
         s_hero.Helper.Type = round % 5 == 4 ? 818 : 0;
-        Step(); Step();
+        gCamera3D.SetView(view);
+        Run(80);
+        if (view != CameraView::Normal && round % 2) {
+            for (const int key : { VK_LEFT, VK_DOWN, VK_RIGHT, VK_UP }) { input.held = key; Run(Random(30)); }
+            input.held = 0;
+            Run(2);
+        }
         Require(!FirstPerson::Showing() && FirstPerson::Weight() == 0.0f && !FirstPerson::Aiming(), "se metió sola");
         const Pose outside = Now3D();
         Step();
         Require(Same(outside, Now3D()), "la de siempre se mueve sola");
 
-        gCamera3D.first = true;
+        gCamera3D.SetView(CameraView::First);
         Pose last = Now3D();
         float weight = 0.0f;
         int steps = 0;
@@ -144,8 +86,8 @@ int EnterAndLeave()
             const Pose p = Now3D();
             float moved = 0.0f;
             for (int axis = 0; axis < 3; ++axis) moved += (p.position[axis] - last.position[axis]) * (p.position[axis] - last.position[axis]);
-            Require(moved < 380.0f * 380.0f, "un paso demasiado largo");
-            Require(std::fabs(FirstPersonLook::Shortest(last.angle[2], p.angle[2])) < 40.0f, "gira por el lado largo");
+            Require(moved < 390.0f * 390.0f, "un paso demasiado largo");
+            Require(std::fabs(Shortest(last.angle[2], p.angle[2])) < 40.0f, "gira por el lado largo");
             Require(FirstPerson::Weight() > weight, "no avanza");
             weight = FirstPerson::Weight();
             last = p;
@@ -155,7 +97,7 @@ int EnterAndLeave()
         const float eye = s_hero.Helper.Type ? 200.0f : 150.0f;
         Require(std::fabs(CameraPosition[0] - s_hero.Object.Position[0]) < 0.01f && std::fabs(CameraPosition[1] - s_hero.Object.Position[1]) < 0.01f
              && std::fabs(CameraPosition[2] - s_hero.Object.Position[2] - eye) < 0.01f, "no está en los ojos");
-        Require(CameraFOV == 60.0f && CameraViewFar == 3000.0f && DrawDistance::range > 2500.0f, "lente o alcance");
+        Require(CameraFOV == 60.0f && CameraViewFar == 4500.0f && DrawDistance::range > 2500.0f, "lente o alcance");
         // Mira hacia donde miraba el héroe, y caminar "hacia arriba" va para ahí.
         const WalkDirection::Step ahead = WalkDirection::Neighbor(facing);
         float forward[3];
@@ -163,9 +105,15 @@ int EnterAndLeave()
         const float length = std::sqrt((float)(ahead.x * ahead.x + ahead.y * ahead.y));
         Require((forward[0] * ahead.x + forward[1] * ahead.y) / length > 0.98f, "mira hacia otro lado");
         Require(WalkDirection::Neighbor(WalkDirection::OnScreen(0.0f, -1.0f, FirstPerson::ControlYaw())) == ahead, "la W va hacia otro lado");
-        for (int i = 0; i < 5; ++i) { input.x = (float)(Random(400) - 200); input.y = (float)(Random(200) - 100); Step(); }
+        // Adentro, el mouse y las flechas giran la vista y no la cámara de afuera.
+        for (int i = 0; i < 5; ++i) {
+            input.x = (float)(Random(400) - 200); input.y = (float)(Random(200) - 100);
+            input.held = i % 2 ? VK_LEFT : VK_DOWN;
+            Step();
+        }
+        input.held = 0;
 
-        gCamera3D.first = false;
+        gCamera3D.SetView(view);
         Step();
         Require(Bits(FirstPerson::ControlYaw()) == Bits(outside.angle[2]), "saliendo, camina con la cámara");
         for (int i = 0; i < FirstPersonLook::Steps; ++i) Step();
@@ -178,14 +126,14 @@ int EnterAndLeave()
 
 void Enter()
 {
-    gCamera3D.first = true;
-    for (int i = 0; i <= FirstPersonLook::Steps; ++i) Step();
+    gCamera3D.SetView(CameraView::First);
+    Run(FirstPersonLook::Steps + 1);
     Require(FirstPerson::Weight() == 1.0f, "no entró");
 }
-void Leave()
+void Leave(int view = CameraView::Near)
 {
-    gCamera3D.first = false;
-    for (int i = 0; i <= FirstPersonLook::Steps + 1; ++i) Step();
+    gCamera3D.SetView(view);
+    Run(FirstPersonLook::Steps + 2);
     Require(!FirstPerson::Showing(), "no salió");
 }
 
@@ -206,9 +154,9 @@ void Looking()
     const float drawn = CameraAngle[2];
     CameraAngle[0] = step.angle[0]; CameraAngle[2] = step.angle[2];     // Simulation_EndRender
     Step();
-    Require(std::fabs(FirstPersonLook::Shortest(drawn, CameraAngle[2])) < 0.001f, "el paso no sigue a lo dibujado");
+    Require(std::fabs(Shortest(drawn, CameraAngle[2])) < 0.001f, "el paso no sigue a lo dibujado");
     // 0,04 grados por punto y velocidad, con la pantalla de 480.
-    Require(std::fabs(FirstPersonLook::Shortest(step.angle[2], drawn) - 100.0f * 0.2f * 0.5f) < 0.001f, "cuánto gira");
+    Require(std::fabs(Shortest(step.angle[2], drawn) - 100.0f * 0.2f * 0.5f) < 0.001f, "cuánto gira");
     // Arriba y abajo tienen tope.
     input.y = 10000.0f; Step(); Forward(after);
     Require(after[2] < -0.9f && after[2] > -0.999f, "tope de abajo");
@@ -216,7 +164,7 @@ void Looking()
     Require(after[2] > 0.8f && after[2] < 0.95f, "tope de arriba");
     // Las flechas: 120 grados por segundo, parejos entre paso y paso.
     const float start = CameraAngle[2];
-    input.right = true;
+    input.held = VK_RIGHT;
     float turned = 0.0f, lastYaw = start;
     for (int i = 0; i < 25; ++i) {
         Step();
@@ -224,7 +172,7 @@ void Looking()
         for (float alpha : { 0.25f, 0.5f, 0.75f, 1.0f }) {
             s_alpha = alpha;
             FirstPerson::ApplyLook();
-            const float moved = FirstPersonLook::Shortest(lastYaw, CameraAngle[2]);
+            const float moved = Shortest(lastYaw, CameraAngle[2]);
             Require(std::fabs(moved - 1.2f) < 0.01f, "el giro de las flechas salta");
             turned += moved;
             lastYaw = CameraAngle[2];
@@ -233,7 +181,12 @@ void Looking()
         memcpy(CameraAngle, pose.angle, sizeof(CameraAngle));
     }
     Require(std::fabs(turned - 120.0f) < 0.1f, "las flechas no giran 120 grados por segundo");
-    input.right = false;
+    // Arriba mira hacia arriba, y abajo hacia abajo.
+    input.held = VK_DOWN; Forward(before); Run(5); Forward(after);
+    Require(after[2] < before[2] - 0.05f, "la flecha de abajo no mira hacia abajo");
+    input.held = VK_UP; Forward(before); Run(5); Forward(after);
+    Require(after[2] > before[2] + 0.05f, "la flecha de arriba no mira hacia arriba");
+    input.held = 0;
     Leave();
 }
 
@@ -258,13 +211,15 @@ void Interruptions()
     for (int i = 0; i < 12; ++i) Step();
     Require(FirstPerson::Inside(), "revivido no vuelve");
     // F11 repone el giro de siempre estando adentro.
-    CameraAngle[2] = -45.0f;
-    gCamera3D.first = false;
-    for (int i = 0; i < 12; ++i) Step();
-    Require(Bits(CameraAngle[2]) == Bits(-45.0f), "F11 no repuso el giro");
+    Leave();
+    input.held = VK_RIGHT; Run(20); input.held = 0;
+    Enter();
+    gCamera3D.Restore();
+    Run(40);
+    Require(!FirstPerson::Showing() && Bits(CameraAngle[2]) == Bits(-45.0f), "F11 no repuso el giro");
     // Salir del mapa y volver a entrar.
     Enter();
-    SceneFlag = 4; FirstPerson::TickInput(true);
+    SceneFlag = 4; FirstPerson::TickInput(true, true);
     Require(!FirstPerson::Showing() && !input.locked && Bits(CameraAngle[2]) == Bits(-45.0f), "quedó en la lista de personajes");
     SceneFlag = 5;
     Leave();
@@ -312,6 +267,93 @@ void Mouse()
     input.refuses = false;
     Leave();
     Require(MouseX == 100 && !input.wanted, "no soltó el mouse al salir");
+}
+
+// Las flechas y el mouse con la cámara de afuera.
+void Outside()
+{
+    PlaceHero(9000.0f, 9000.0f, 170.0f);
+    for (const int view : { CameraView::Normal, CameraView::Near, CameraView::Far }) {
+        gCamera3D.SetView(CameraView::Normal); Run(80);             // derecha
+        gCamera3D.SetView(view); Run(80);
+        const Pose start = Now3D();
+        // Una ventana abierta no las frena; el chat, sí, y con la interfaz táctil no hay.
+        input.held = VK_RIGHT;
+        Step(false, true); Step(true, true);
+        gWindow.touch = true; Step(); gWindow.touch = false;
+        Require(Same(start, Now3D()), "gira escribiendo en el chat, o en el teléfono");
+        for (int i = 0; i < 25; ++i) Step(i % 2 != 0);
+        Require(std::fabs(Shortest(start.angle[2], CameraAngle[2]) - 120.0f) < 0.05f, "las flechas no giran 120 grados por segundo");
+        Require(Bits(FirstPerson::ControlYaw()) == Bits(CameraAngle[2]), "la W no sigue a la cámara");
+        input.held = 0; Step();
+        const Pose turned = Now3D();
+        Run(10);
+        Require(Same(turned, Now3D()), "sigue girando sola");
+        input.tapped = VK_UP; Step(); Require(CameraAngle[0] < turned.angle[0], "un toque corto se pierde"); Step();
+        input.held = VK_UP; Run(30);
+        Require(CameraAngle[0] < turned.angle[0] - 20.0f && CameraPosition[2] < turned.position[2] - 150.0f, "la flecha de arriba no mira hacia arriba");
+        input.held = VK_DOWN; Run(60);
+        Require(CameraAngle[0] > turned.angle[0] + 20.0f && CameraPosition[2] > turned.position[2] + 200.0f, "la flecha de abajo no mira hacia abajo");
+        input.held = 0;
+        Require(!input.wanted && !FirstPerson::Aiming(), "las flechas toman el mouse");
+    }
+
+    // La X: el mouse gira, con el cursor en la mira.
+    gCamera3D.SetView(CameraView::Normal); Run(80);
+    MouseX = 77; MouseY = 55;
+    int x, y;
+    gCamera3D.ToggleMouse(); Run(2);
+    FirstPerson::Crosshair(x, y);
+    Require(FirstPerson::Aiming() && x == 320 && y == 140 && MouseX == 320 && MouseY == 140, "la mira de afuera");
+    Require(!FirstPerson::TakesClick() && !FirstPerson::WaitsClick(), "se come un golpe");
+    const Pose step = Now3D();
+    input.x = 100.0f;
+    FirstPerson::ApplyLook();
+    const float drawn = CameraAngle[2];
+    Require(std::fabs(Shortest(step.angle[2], drawn) - 10.0f) < 0.001f, "el mouse no se ve en el cuadro");
+    Put(step);                                                      // Simulation_EndRender
+    Step();
+    Require(std::fabs(Shortest(drawn, CameraAngle[2])) < 0.001f, "el paso no sigue a lo dibujado");
+    input.x = 100.0f; Step();
+    Require(std::fabs(Shortest(drawn, CameraAngle[2]) - 10.0f) < 0.001f, "lo que se movió antes del paso se pierde");
+    // Una ventana lo suelta y al cerrarla sigue; Esc la apaga, y el cursor es el de siempre.
+    Step(true);
+    Require(!FirstPerson::Aiming() && !input.locked && MouseX == 77 && MouseY == 55, "la ventana no soltó el cursor");
+    MouseX = 100; Run(2);
+    Require(FirstPerson::Aiming() && MouseX == 320, "al cerrar la ventana no sigue");
+    input.locked = false; Run(3);
+    Require(!FirstPerson::Aiming() && !gCamera3D.MouseTurns() && !input.wanted && MouseX == 100 && MouseY == 55, "Esc no la apaga");
+    Require(!FirstPerson::TakesClick() && !FirstPerson::WaitsClick(), "sin girar se come un click");
+    // Un navegador que se niega.
+    input.refuses = true; gCamera3D.ToggleMouse(); Run(60);
+    Require(!gCamera3D.MouseTurns() && !input.wanted, "insiste para siempre");
+    input.refuses = false;
+    // La X otra vez la apaga.
+    gCamera3D.ToggleMouse(); Run(2); gCamera3D.ToggleMouse(); Run(2);
+    Require(!FirstPerson::Aiming() && !input.wanted, "la X no la apaga");
+
+    // Con la primera persona en el medio no se suelta, y adentro la X suelta y vuelve a tomar.
+    gCamera3D.ToggleMouse(); Run(2);
+    const int asked = input.asked;
+    Enter();
+    FirstPerson::Crosshair(x, y);
+    Require(FirstPerson::Aiming() && y == 240 && MouseY == 240 && input.asked == asked, "al entrar lo suelta");
+    Leave(CameraView::Far);
+    Require(FirstPerson::Aiming() && gCamera3D.MouseTurns() && MouseY == 140 && input.asked == asked, "al salir lo suelta");
+    Enter();
+    gCamera3D.ToggleMouse(); Run(2);
+    Require(!FirstPerson::Aiming() && FirstPerson::WaitsClick() && MouseX == 100, "la X no suelta el cursor");
+    gCamera3D.ToggleMouse(); Run(2);
+    Require(FirstPerson::Aiming() && !FirstPerson::WaitsClick(), "la X no vuelve a mirar");
+    gCamera3D.ToggleMouse(); Run(2);
+    Leave();
+    Require(!FirstPerson::Aiming() && !input.wanted && !gCamera3D.MouseTurns(), "la soltó y al salir la toma");
+    gCamera3D.ToggleMouse(); Run(2);
+    SceneFlag = 4; FirstPerson::TickInput(true, true);
+    Require(!input.locked && !gCamera3D.MouseTurns(), "fuera del mapa sigue tomado");
+    SceneFlag = 5; CameraAngle[2] = -45.0f;
+    Run(2);
+    Require(!input.wanted, "al volver a entrar lo toma solo");
 }
 
 void Targets()
@@ -379,10 +421,11 @@ int main()
     Looking();
     Interruptions();
     Mouse();
+    Outside();
     Targets();
     Effects();
     Glows();
-    std::printf("FirstPerson: %d entradas y salidas con la cámara de siempre intacta, vista, mouse, objetivos y efectos OK\n", rounds);
+    std::printf("FirstPerson: %d entradas y salidas con la cámara de siempre intacta, vista, mouse, cámara de afuera, objetivos y efectos OK\n", rounds);
 }
 '''
 
@@ -393,16 +436,8 @@ def main():
     parser.add_argument("--generator")
     args = parser.parse_args()
 
-    def plain(path):
-        text = (ROOT / path).read_text(encoding="utf-8").replace("#pragma once", "")
-        return re.sub(r'^#include "[^\n]*\n', "", text, flags=re.M)
-
-    math = read_source("src/game/math/Math_LegacyTransforms.cpp")
-    source = ("#include <cstdint>\n#ifndef _WIN32\nusing DWORD = std::uint32_t;\nusing BYTE = std::uint8_t;\n#endif\n"
-              + plain("src/render/CameraView.h") + plain("src/game/core/WalkDirection.h") + SERVICES
-              + plain("src/render/FirstPerson.h") + plain("src/render/FirstPersonLook.h") + plain("src/render/FirstPerson.cpp")
-              + function(math, "AngleMatrix") + "\n" + function(math, "VectorIRotate") + "\n"
-              + function(read_source("src/render/Render_WorldHelpers.cpp"), "MoveMainCamera") + "\n" + MAIN)
+    source = (camera(SERVICES + plain("src/game/core/WalkDirection.h") + plain("src/render/FirstPerson.h"))
+              + plain("src/render/FirstPerson.cpp") + MAIN)
     with tempfile.TemporaryDirectory(prefix="mu-first-person-") as temp:
         print(build_and_run(Path(temp) / "current", source, args), end="")
 

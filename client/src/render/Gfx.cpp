@@ -211,12 +211,11 @@ bool TextureBicubic() { return bicubic; }
 namespace { int multisample = 0; }
 void SetMultisample(int samples) { multisample = samples; }
 int Multisample() { return multisample; }
-namespace { bool shadowMaps = false, depthFog = false, depthFogForced = false; float shadowStrength = 0.5f; bool shadowScene = false; bool sceneEffects = false; }
+namespace { bool shadowMaps = false, depthFog = false; float shadowStrength = 0.5f; bool shadowScene = false; bool sceneEffects = false; }
 void SetShadowMaps(bool enabled, float strength) { shadowMaps = enabled; shadowStrength = strength; }
 bool ShadowMaps() { return shadowMaps && GfxDevice::SupportsShadowMaps(); }
-void SetDepthFog(bool enabled) { depthFog = enabled; }
-void ForceDepthFog(bool wanted) { depthFogForced = wanted; }
-bool DepthFog() { return (depthFog || depthFogForced) && GfxDevice::SupportsShadowMaps(); }
+void SetDepthFog(bool wanted) { depthFog = wanted; }
+bool DepthFog() { return depthFog && GfxDevice::SupportsShadowMaps(); }
 bool SceneEffectsSupported() { return RenderBackend::IsWebGPU() && GfxDevice::SupportsShadowMaps(); }
 void SetSceneEffects(bool wanted) { sceneEffects = wanted; }
 void BeginShadowScene(const float focus[3]) {
@@ -226,9 +225,9 @@ void BeginShadowScene(const float focus[3]) {
     // Sin sombras la escena sólo sirve para la niebla: intensidad 0.
     GfxDevice::ShadowScene(true, focus, ShadowMaps() ? shadowStrength : 0.0f);
 }
-void Atmosphere(int mode, const float color[3], float density, float start) {
+void Atmosphere(int mode, const float color[3], float density, float start, float empty) {
     if (!shadowScene) return;
-    GfxDevice::Atmosphere(DepthFog() ? mode : 0, color, density, start);
+    GfxDevice::Atmosphere(DepthFog() ? mode : 0, color, density, start, empty);
 }
 namespace {
 bool water = true;
@@ -480,7 +479,7 @@ void Lighting(const SceneLight& light) {
 void Sky(const SkyLook& sky) {
     if (!shadowScene) return;
     const float params[16] = {
-        sky.horizon[0], sky.horizon[1], sky.horizon[2], 1.0f,
+        sky.horizon[0], sky.horizon[1], sky.horizon[2], sky.weight,
         sky.zenith[0], sky.zenith[1], sky.zenith[2], sky.clouds,
         sky.sunDirection[0], sky.sunDirection[1], sky.sunDirection[2], sky.rain,
         sky.sunColor[0], sky.sunColor[1], sky.sunColor[2], sky.time,

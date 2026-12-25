@@ -11,6 +11,7 @@
 #include "platform/Text.h"
 #include "render/Camera3D.h"
 #include "render/FirstPerson.h"
+#include "game/core/KeyboardControls.h"
 #include "platform/input/Input.h"
 
 // Helper de src/ui/Chat_InputTick.cpp — envía una línea de chat
@@ -73,8 +74,8 @@ static bool Input_AppendCharacter(DWORD slot, uint32_t c);
 
 void Input_OnEvent(const Platform::InputEvent& event)
 {
-    // DESVIACION: en primera persona dos golpes seguidos son dos clicks, y el click
-    // que vuelve a tomar el mouse no llega al juego (FirstPerson.h).
+    // DESVIACION: con el mouse retenido dos golpes seguidos son dos clicks, y el click
+    // que lo vuelve a tomar no llega al juego (FirstPerson.h).
     static bool s_leftTaken = false, s_rightTaken = false;
     Platform::InputEventType type = event.type;
     if (type == Platform::InputEventType::LeftDoubleClick && (FirstPerson::Aiming() || FirstPerson::WaitsClick()))
@@ -83,6 +84,11 @@ void Input_OnEvent(const Platform::InputEvent& event)
     if (type == Platform::InputEventType::RightDown && (s_rightTaken = FirstPerson::TakesClick())) return;
     if (type == Platform::InputEventType::LeftUp && s_leftTaken) { s_leftTaken = false; return; }
     if (type == Platform::InputEventType::RightUp && s_rightTaken) { s_rightTaken = false; return; }
+    // Girando la cámara con él, los botones pelean (KeyboardControls.h).
+    if (type == Platform::InputEventType::LeftDown || type == Platform::InputEventType::LeftUp)
+        if (KeyboardControls::TakesButton(false, type == Platform::InputEventType::LeftDown)) return;
+    if (type == Platform::InputEventType::RightDown || type == Platform::InputEventType::RightUp)
+        if (KeyboardControls::TakesButton(true, type == Platform::InputEventType::RightDown)) return;
 
     switch (type)
     {
@@ -147,9 +153,8 @@ void Input_OnEvent(const Platform::InputEvent& event)
 
     case Platform::InputEventType::Wheel:    // 0x20A
         // DESVIACION: el original la descartaba; ver ChatListBox_AddWheel.
-        // Con la cámara 3D activa la rueda es su zoom (DLL Controller.cpp).
         // Fuera de las ventanas y del chat, acerca o aleja la vista.
-        if (!EmoteMenu::Wheel(event.wheel / 120) && !gCamera3D.Wheel(event.wheel)) {
+        if (!EmoteMenu::Wheel(event.wheel / 120)) {
             if (MouseOnWindow || ChatListBox_UnderCursor() || ErrorMessage != MESSAGE_NONE || SceneFlag != 5)
                 ChatListBox_AddWheel(event.wheel / 120);
             else
@@ -157,7 +162,7 @@ void Input_OnEvent(const Platform::InputEvent& event)
         }
         break;
 
-    // DESVIACION (DLL Controller.cpp): el botón del medio gira la cámara 3D.
+    // DESVIACION (DLL Controller.cpp): arrastrar con el botón del medio gira la cámara.
     case Platform::InputEventType::MiddleDown:
         gCamera3D.BeginDrag(event.x, event.y);
         Platform::GetInput().CaptureMouse(true);

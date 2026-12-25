@@ -1103,8 +1103,8 @@ static float FarPlaneToGround(float groundZ)
         { DAT_07eab1d4, DAT_07eab1d8, DAT_07eab1dc },
         { DAT_07eab1e0, DAT_07eab1e4, DAT_07eab1e8 },
     };
-    // En primera persona ese cuadro no sirve: vale el último de la de siempre.
-    if (apex[2] <= groundZ || FirstPerson::Showing()) return boost;
+    // Con el horizonte a la vista ese cuadro no sirve: vale el último de la de siempre.
+    if (apex[2] <= groundZ || gCamera3D.ShowsHorizon()) return boost;
     float need = 0.0f;
     for (const auto& c : corner) {
         const float dz = c[2] - apex[2];
@@ -1132,16 +1132,10 @@ static float FarPlaneToGround(float groundZ)
 //   CameraDistanceTarget. Retorna 0 (no-spectator) como IDA.
 // Sin force-yaw ni DIAG: el yaw lo preserva el estado de cámara, igual que IDA.
 bool __cdecl MoveMainCamera(void) {
-    float in1[3];
-    float out[3];
-    float matrix[3][4];
-
-    // DESVIACION (DLL Camera3D.cpp): el binario pone 35 grados; el FOV, la
-    // inclinación (48.5), la altura (150) y el alcance salen de gCamera3D,
-    // que arranca con FOV 50 y permite moverlos con la cámara 3D.
+    // DESVIACION (DLL Camera3D.cpp): el binario pone 35 grados.
     // DESVIACION: la primera persona parte de esta cámara (FirstPerson.h).
     FirstPerson::BeginStep();
-    CameraFOV = gCamera3D.GetFov();
+    CameraFOV = 50.0f;
     CameraAngle[0] = 0.0f;
     CameraAngle[1] = 0.0f;
     if (gMapManager.GetCurrentMap() == MAP_ICARUS) {
@@ -1154,31 +1148,22 @@ bool __cdecl MoveMainCamera(void) {
         CameraPosition[0] = *(float*)(Hero + 16);
         CameraPosition[1] = *(float*)(Hero + 20);
     } else {
-        // DESVIACION: el binario usa 2000; con el FOV de 50 las esquinas de
-        // arriba quedan más allá del plano lejano y se ven en negro.  El rayo
-        // del ratón sigue con 2000 (kScreenVectorDepth).
-        // DESVIACION: distancia de dibujado elegida por el jugador. Más allá
-        // del alcance normal sólo se dibuja el terreno (DrawDistance).
-        const float normalRange = gCamera3D.GetViewFar();
-        // Sólo con la cámara 3D (F10): con la normal, el alcance de siempre.
-        const float scale = gCamera3D.IsEnabled() ? gUserSettings.DrawDistanceScale() : 1.0f;
-        // Con la cámara 3D el borde lejano lo tapa la niebla; con la normal,
-        // el alcance crece lo justo para que las esquinas lleguen al suelo.
-        const float ground = gCamera3D.IsEnabled() ? 1.0f : FarPlaneToGround(*(float*)(Hero + 24) - 150.0f);
-        CameraViewFar = normalRange * scale * ground;
-        DrawDistance::Set(*(float*)(Hero + 16), *(float*)(Hero + 20), scale > 1.0f ? normalRange * 1.25f : 0.0f);
-        // DESVIACION: cerca, normal o lejos (CameraView.h); en la normal suma 0.
+        // DESVIACION: la vista elegida, girada e inclinada (Camera3D.h); en la normal
+        // suma 0, y es la cuenta de siempre: 1000 atrás, 850 arriba y -48.5 de pitch.
         const CameraView::Offset view = gCamera3D.StepView();
+        // DESVIACION: el binario usa 2000; con el FOV de 50 las esquinas de
+        // arriba quedan más allá del plano lejano y se ven en negro: crece lo justo
+        // para que lleguen al suelo.  El rayo del ratón sigue con 2000
+        // (kScreenVectorDepth).
+        CameraViewFar = 3000.0f * FarPlaneToGround(*(float*)(Hero + 24) - 150.0f);
+        // DESVIACION: inclinada hacia el horizonte el borde lo tapa la niebla
+        // (Render_Scene3D), y vale la distancia de dibujado que eligió el jugador.  Más
+        // allá del alcance normal sólo se dibuja el terreno (DrawDistance).
+        const float horizon = gCamera3D.StepHorizon(), range = gCamera3D.HorizonRange(), scale = gUserSettings.DrawDistanceScale();
+        if (horizon > 0.0f) CameraViewFar += (range * scale - CameraViewFar) * horizon;
+        DrawDistance::Set(*(float*)(Hero + 16), *(float*)(Hero + 20), horizon > 0.0f && scale > 1.0f ? range * 1.25f : 0.0f);
         CameraDistance = 1000.0f;                    // CameraDistance
-        in1[0] = 0.0f;
-        in1[1] = -1000.0f - view.back;
-        in1[2] = 0.0f;
-        AngleMatrix(CameraAngle, matrix);
-        VectorIRotate(in1, matrix, out);
-        CameraPosition[0] = out[0] + *(float*)(Hero + 16);
-        CameraPosition[1] = out[1] + *(float*)(Hero + 20);
-        CameraPosition[2] = *(float*)(Hero + 24) + CameraDistance - gCamera3D.GetHeight() + view.up;
-        CameraAngle[0] = EarthQuake - gCamera3D.GetPitch() + view.pitch;       // pitch después de la posición
+        gCamera3D.Place(view);                       // pitch después de la posición
     }
     if (gMapManager.GetCurrentMap() == MAP_EXILE) {
         float v1 = (float)sin((double)WorldTime * 0.00050000002);

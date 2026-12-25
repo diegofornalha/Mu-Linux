@@ -142,7 +142,7 @@ void CHealthBar::DrawViewport() const
         int x, y;
         Camera_ProjectWorldToScreen(position, &x, &y);
         // DESVIACION: el tamaño sigue a la distancia de la cámara (el DLL lo
-        // dejaba fijo y con la cámara 3D alejada las barras quedaban enormes).
+        // dejaba fijo y con la cámara lejos las barras quedaban enormes).
         // 100 unidades verticales miden ~31 px con la cámara normal.
         float above[3] = { position[0], position[1], position[2] + 100.0f };
         int ax, ay;

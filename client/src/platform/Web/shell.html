@@ -412,7 +412,6 @@ const OPTIONS = [
   { label: 'Água melhorada', section: 'Window', key: 'WorldWater', def: 1, touchLow: 0, q: [0, 1, 1, 1], check: true },
   { label: 'Efeito debaixo d\'água', section: 'Window', key: 'Underwater', def: 2, touch: 1, touchLow: 0, choices: [
     [0, 'Não'], [1, 'Sem ondulação'], [2, 'Completo']] },
-  { label: 'Névoa de profundidade', section: 'Window', key: 'DepthFog', def: 0, check: true },
   { title: 'Tela' },
   { label: 'Resolução', section: 'Window', key: 'Resolution', def: 8, touchLow: 1, choices: [
     [8, 'Automática'], [0, '480 de altura'], [1, '600 de altura'], [4, '720 de altura'],
@@ -429,7 +428,7 @@ const OPTIONS = [
   // A primeira pessoa precisa do mouse ou do teclado.
   { label: 'Visão', section: 'Camera', key: 'View', def: 0, choices: [
     [0, 'Normal'], [1, 'Perto'], [2, 'Longe'], ...(isTouchClient() ? [] : [[3, '1ª pessoa']])] },
-  { label: 'Velocidade da mira', section: 'Input', key: 'LookSpeed', def: 5,
+  { label: 'Velocidade do giro', section: 'Input', key: 'LookSpeed', def: 5,
     choices: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, String(n)]) },
   { title: 'Conta' },
   { label: 'Usuário', section: 'User', key: 'Username', text: true, max: 10 },
