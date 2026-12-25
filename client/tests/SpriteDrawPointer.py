@@ -38,6 +38,8 @@ namespace FirstPerson {
 bool HidesGlow(const void*, const float*) { return false; }
 float* DimGlow(float* light, const float*, float) { return light; }
 }
+// Y con el horizonte a la vista los apaga la niebla.
+float* Camera_Hazed(float* light, const float*) { return light; }
 void GL_SetBlendAdditive() { events.push_back({0,0,0,0,0,{}}); }
 void GL_SetBlendSrcAlpha() { events.push_back({1,0,0,0,0,{}}); }
 void GL_SetBlendSrcOver(char mode) { Require(mode==1); events.push_back({2,0,0,0,0,{}}); }

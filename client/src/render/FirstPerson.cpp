@@ -255,9 +255,9 @@ void FirstPerson::EndStep()
     CameraAngle[2] = BlendAngle(s_view.outsideYaw, s_view.look.yaw, t);
     CameraFOV = Blend(CameraFOV, Fov, t);
     // Hasta donde la niebla deja ver; lo que queda detrás no se dibuja.
-    const float range = 3000.0f * gUserSettings.DrawDistanceScale();
-    CameraViewFar = Blend(CameraViewFar, range, t);
-    if (t >= 1.0f) DrawDistance::Set(hero->Object.Position[0], hero->Object.Position[1], 3000.0f);
+    const float scale = gUserSettings.DrawDistanceScale();
+    CameraViewFar = Blend(CameraViewFar, CameraView::HorizonRange(0.0f) * scale, t);
+    if (t >= 1.0f) DrawDistance::Set(hero->Object.Position[0], hero->Object.Position[1], DrawDistance::DetailRange * scale);
     s_view.yaw = CameraAngle[2];
 }
 

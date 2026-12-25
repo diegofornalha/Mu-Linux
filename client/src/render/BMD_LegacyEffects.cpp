@@ -96,6 +96,8 @@ void __cdecl BMD__RenderBodyShadow(void *model, int param_1, int param_2)
     // GL_SetAlphaTest (nombre enganoso: termina en glDisable(GL_TEXTURE_2D)).
     // NO confundir con 0x511680 EnableAlphaTest.
     BMDDevice::Select({BMDDevice::Pass::Shadow});
+    // DESVIACION: translúcida, para que se vea el suelo (opción de claridad).
+    const bool translucent = gUserSettings.GetBrightness() > 0 && Gfx::BeginFlatShadow(0.4f);
     BMD__BeginRender();                // thunk -> glPushMatrix()
 
     const float ox = bmd->BodyOrigin[0];
@@ -140,5 +142,6 @@ void __cdecl BMD__RenderBodyShadow(void *model, int param_1, int param_2)
     }
 
     BMDDevice::EndModel();
+    if (translucent) Gfx::EndFlatShadow();
     BMDDevice::Select({BMDDevice::Pass::ShadowExit});
 }

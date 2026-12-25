@@ -194,7 +194,8 @@ std::vector<OptionTab> BuildOptionTabs()
 	gfx.rows.push_back(Levels("Nitidez", Opt::kSharpness, { "Apagada", "Baja", "Media", "Alta" }));
 	gfx.rows.push_back(Levels("Antialiasing", Opt::kAntialiasing, { "Apagado", "FXAA", "MSAA 4x", "MSAA 4x + FXAA" }));
 	gfx.rows.push_back(Levels("Sombras", Opt::kShadows, { "Apagadas", "Suaves", "Fuertes" }));
-	gfx.rows.push_back(Levels("Distancia de dibujado", Opt::kDrawDistance, { "Normal", "x1,5", "x2", "x3" }));
+	gfx.rows.push_back(Levels("Distancia de dibujado", Opt::kDrawDistance, { "Normal", "x1,3", "x1,6", "x2" }));
+	gfx.rows.push_back(Levels("Claridad", Opt::kBrightness, { "Original", "Clara", "Más clara", "Muy clara" }));
 	gfx.rows.push_back(Levels("Luces dinámicas", Opt::kDynamicLights, { "Apagadas", "Conservadoras", "Contrastadas" }));
 	gfx.rows.push_back(Levels("Bloom", Opt::kBloom, { "Apagado", "Suave", "Fuerte" }));
 	gfx.rows.push_back(Toggle("Cielo", Opt::kSky));

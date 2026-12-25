@@ -208,6 +208,7 @@
 #include "stdafx.h"
 #include "ui/ChatListBox.h"
 #include "render/Gfx.h"
+#include "render/BodyShading.h"
 #include "render/WaterProfiles.h"
 #include "render/LightingProfiles.h"
 #include "render/Entity_RenderAll_3D.h"
@@ -573,16 +574,19 @@ void Render_Scene3D(void)
     const int lightMode = dynamicLights == 2 ? 1 : 0;
     const bool underwater = gUserSettings.GetUnderwater() > 0 && lightLook.underwater > 0.5f;
     const bool sky = gUserSettings.GetSky() && gCamera3D.ShowsHorizon() && lightLook.sky > 0.5f;
-    Gfx::SetSceneEffects(dynamicLights > 0 || underwater || sky);
+    const float brightness = gUserSettings.BrightnessGain();
+    Gfx::SetSceneEffects(dynamicLights > 0 || underwater || sky || brightness > 1.0f);
     // DESVIACION: sombras proyectadas (opción). Lo que se dibuja hasta
     // EndShadowScene proyecta y recibe sombra; centradas en el héroe.
     Gfx::BeginShadowScene(camPos);
+    BodyShading::world = gUserSettings.GetBrightness() > 0;
     {
         Gfx::SceneLight light;
         light.dynamicLights = dynamicLights > 0;
         light.gain = dynamicLights > 0 ? lightLook.gain[lightMode] : 0.0f;
         light.base = dynamicLights > 0 ? lightLook.base[lightMode] : 1.0f;
         light.radius = lightLook.radius[lightMode];
+        light.brightness = brightness;
         light.caustics = underwater ? lightLook.caustics : 0.0f;
         light.sunShadow = lightLook.sunShadow;
         light.shadowSoftness = lightLook.shadowSoftness;
@@ -649,21 +653,13 @@ void Render_Scene3D(void)
     // (Camera3D.h) o al pasar a primera persona.
     const float amount = Camera_FogWeight();
     if (gCamera3D.ShowsHorizon()) {
-        // Empieza a la mitad del alcance normal y llega al borde del ampliado
-        // (distancia de dibujado), donde ya sólo queda el terreno.
         // El frustum del culling llega al 90 % del alcance (_DAT_005526e8):
         // la niebla tiene que completarse antes.
-        const float end = Camera_FogEnd(), eyes = FirstPerson::Weight();
-        const float scale = gUserSettings.DrawDistanceScale();
-        // En primera persona arranca antes: a 15 casillas aparecen de golpe los
-        // monstruos que manda el server.
-        const float start = CameraViewFar / scale * (0.5f - 0.2f * eyes);
+        const float start = Camera_FogStart(), end = Camera_FogEnd();
         if (worldId == 7) {
             const float water[3] = {0.02f, 0.16f, 0.24f};
-            // En primera persona el agua oscurece desde cerca; de afuera, recién detrás
-            // del héroe.  Azul (el que menos se absorbe, x1.2) al 10 % en el borde.
-            const float from = start + (300.0f - start) * eyes;
-            Gfx::Atmosphere(2, water, 1.9f / (end - from) * amount, from, amount);
+            // Azul (el que menos se absorbe, x1.2) al 10 % en el borde.
+            Gfx::Atmosphere(2, water, 1.9f / (end - start) * amount, start, amount);
         } else {
             // El color de fondo del mapa (la niebla del server no está activa acá);
             // con cielo, el del horizonte, así el terreno lejano se funde con él.
@@ -688,6 +684,7 @@ void Render_Scene3D(void)
         Gfx::Sky(skyLook);
     }
     Gfx::EndShadowScene();                       // los sprites no usan la vista de la cámara
+    BodyShading::world = false;
 
     GL_BeginSprite();                              // BeginSprite (push + identity)
     if (worldId == MAP_DEVIAS && !gMapManager.Info(worldId).IsIndoor(HeroTile)) {

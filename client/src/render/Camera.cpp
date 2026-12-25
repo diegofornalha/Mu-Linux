@@ -6,6 +6,7 @@
 #include "render/Camera3D.h"
 #include "render/FirstPerson.h"
 #include "render/Materials.h"
+#include "app/config/UserSettings.h"
 
 // External math helpers are declared in functions.h (included via stdafx.h)
 
@@ -302,6 +303,36 @@ float Camera_FogWeight()
 }
 
 float Camera_FogEnd() { return CameraViewFar * 0.85f; }
+
+// A la mitad del alcance normal, también con el ampliado (distancia de dibujado); desde los
+// ojos, un poco antes.  El agua de Atlans oscurece desde los mismos ojos.
+float Camera_FogStart()
+{
+    const float eyes = FirstPerson::Weight();
+    const float start = CameraViewFar / gUserSettings.DrawDistanceScale() * (0.5f - 0.1f * eyes);
+    return gMapManager.GetCurrentMap() == MAP_ATLANS ? start + (300.0f - start) * eyes : start;
+}
+
+// La cuenta del shader (Gfx::Atmosphere) con las densidades de Render_Scene3D; bajo el agua,
+// el azul, que es el que llega más lejos.
+float Camera_Seen(float distance)
+{
+    const float weight = Camera_FogWeight(), start = Camera_FogStart();
+    if (weight <= 0.0f || distance <= start) return 1.0f;
+    const float x = (distance - start) / (Camera_FogEnd() - start) * weight;
+    return gMapManager.GetCurrentMap() == MAP_ATLANS ? expf(-2.28f * x) : expf(-4.0f * x * x);
+}
+
+float* Camera_Hazed(float* light, const float* position)
+{
+    if (!gCamera3D.ShowsHorizon()) return light;
+    const float dx = position[0] - CameraPosition[0], dy = position[1] - CameraPosition[1], dz = position[2] - CameraPosition[2];
+    const float seen = Camera_Seen(sqrtf(dx * dx + dy * dy + dz * dz));
+    if (seen >= 1.0f) return light;
+    static float hazed[3];
+    for (int i = 0; i < 3; ++i) hazed[i] = light[i] * seen;
+    return hazed;
+}
 
 // FUN_005113F0 @ 0x005113F0 — Camera_ProjectWorldToScreen (World_ToScreen)
 // Projects a 3D world-space point to 2D screen pixel coordinates (640×480 logical).

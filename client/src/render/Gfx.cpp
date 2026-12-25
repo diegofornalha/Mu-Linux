@@ -438,10 +438,10 @@ void BeginLightTick() {
 }
 void Lighting(const SceneLight& light) {
     if (!shadowScene) return;
-    // [0] luces, [1] intensidad, [2] luz base, [4] cáusticas, [5] tiempo,
+    // [0] luces, [1] intensidad, [2] luz base, [3] claridad, [4] cáusticas, [5] tiempo,
     // [8] sombra del sol, [9] suavidad; desde [12], 8 floats por luz.
     float params[12 + MaxSentLights * 8] = {};
-    params[1] = light.gain; params[2] = light.base;
+    params[1] = light.gain; params[2] = light.base; params[3] = light.brightness;
     params[4] = light.caustics; params[5] = light.time;
     params[8] = light.sunShadow; params[9] = light.shadowSoftness;
     int count = 0;
@@ -501,6 +501,19 @@ void SetShadowCasting(bool enabled) {
     BufferedDraw::Flush();
     GfxDevice::ShadowCasting(enabled);
 }
+bool BeginFlatShadow(float strength) {
+    if (!RenderBackend::IsWebGPU()) return false;
+    float color[4];
+    CurrentColor(color);
+    PushAttrib(AttribEnable | AttribCurrent | AttribColorBuffer);
+    Enable(Cap::Blend);
+    BlendFunc(Factor::SrcAlpha, Factor::OneMinusSrcAlpha);
+    Disable(Cap::AlphaTest);
+    Enable(Cap::StencilTest);
+    Color4f(0.0f, 0.0f, 0.0f, color[3] < 1.0f ? color[3] : strength);
+    return true;
+}
+void EndFlatShadow() { PopAttrib(); }
 void SetMapObjects(bool active) {
     BufferedDraw::Flush();
     GfxDevice::MapObjects(active);

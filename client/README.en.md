@@ -504,9 +504,10 @@ example `WebGPU: Vulkan | NVIDIA GeForce RTX 3080 Ti`).
 
 ### Graphics options
 
-They are all deviations from the original and start off: with the defaults it
-looks like the 0.97k. They are changed from the same submenu, **Options → Screen →
-Advanced → Graphics**, and saved under `[Window]`.
+They are all deviations from the original and, except for `Brightness`, start off:
+with it at `0` and the rest at their defaults it looks like the 0.97k. They are changed
+from the same submenu, **Options → Screen → Advanced → Graphics** (`Brightness`, under
+**Lighting**), and saved under `[Window]`.
 
 | Key | Values | What it does |
 |---|---|---|
@@ -514,7 +515,8 @@ Advanced → Graphics**, and saved under `[Window]`.
 | `Sharpness` | `0` to `3` | Edge sharpening on the 3D image; `3` is AMD CAS's maximum. |
 | `Antialiasing` | `0` off, `1` FXAA, `2` 4x MSAA, `3` 4x MSAA + FXAA | MSAA applies on restart. |
 | `Shadows` | `0` the original's flat shadow, `1` soft, `2` strong | Cast shadows with a shadow map. |
-| `DrawDistance` | `0` to `3` (×1, ×1.5, ×2, ×3) | Draw range when the horizon is in sight. Far away only the terrain is drawn. |
+| `DrawDistance` | `0` to `3` (×1, ×1.3, ×1.6, ×2) | Draw range when the horizon is in sight: at normal, the fog closes 42 tiles past the hero. |
+| `Brightness` | `0` original, `1` bright, `2` brighter, `3` brightest | Lifts the dark parts of the map (characters, objects and ground) without blowing out the light ones. |
 | `HDTextures` | `0` / `1` | Uses the `-hd` versions found next to the files (see [HD pack](#hd-pack)). The repo ships a ×2 texture pack; applies on restart. |
 
 The **views** (**Z** or the mouse wheel) move the camera closer or farther, and the

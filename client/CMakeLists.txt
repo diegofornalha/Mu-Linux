@@ -379,6 +379,7 @@ set(MU_SOURCES
     src/render/Sprite_Draw.cpp
     src/render/Render_SpriteHelpers.cpp
     src/render/Terrain_Render.cpp
+    src/render/ModelBounds.cpp
     src/render/Terrain_Water.cpp
     src/render/Texture/ImageCodec.cpp
     src/render/text/TextCore.cpp

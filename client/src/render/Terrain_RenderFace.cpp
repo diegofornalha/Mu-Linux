@@ -231,9 +231,10 @@ void __cdecl RenderTerrainFace(float xf, float yf, int xi, int yi, float lodf)
             int slot = (int)(unsigned char)TER_L1[TER_IDX1] + 50;
             BITMAP_t* bmp = &Bitmaps[slot];
             // DESVIACION: distancia de dibujado; lejos no va el pasto.
-            if (bmp->Buffer && DrawDistance::Detailed((xi + 0.5f) * 100.0f, (yi + 0.5f) * 100.0f)) {
+            const float grass = bmp->Buffer ? DrawDistance::Grass((xi + 0.5f) * 100.0f, (yi + 0.5f) * 100.0f) : 0.0f;
+            if (grass > 0.0f) {
                 if(!batch.active)GL_BindTextureSlot(slot);     // BindTexture
-                float yfa = bmp->Height + bmp->Height;
+                float yfa = (bmp->Height + bmp->Height) * grass;
                 float u = xf * 0.25f + TerrainGrassTexture[(unsigned char)yi]; // TerrainGrassTexture[(yi&0xFF)+1]
                 float (*tc)[2] = TER_TEX;
                 tc[0][0] = u;          tc[0][1] = 0.0f;

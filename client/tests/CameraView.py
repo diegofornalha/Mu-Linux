@@ -76,7 +76,7 @@ struct
     int GetLookSpeed() const { return 5; }
     bool GetAntilag(int) const { return false; }
 } gUserSettings;
-namespace DrawDistance { float x, y, range; void Set(float atX, float atY, float r) { x = atX; y = atY; range = r; } }
+namespace DrawDistance { constexpr float DetailRange = 3500.0f; float x, y, range; void Set(float atX, float atY, float r) { x = atX; y = atY; range = r; } }
 float farGround;
 float FarPlaneToGround(float z) { farGround = z; return 1.25f; }
 
@@ -332,14 +332,14 @@ void Turning()
             const Orbit orbit = Measure();
             Require(std::fabs(orbit.distance - distance) < 1.0f, "inclinar la acerca o la aleja");
             Require(gCamera3D.HorizonWeight() >= lastWeight && gCamera3D.HorizonWeight() - lastWeight < 0.5f, "el horizonte aparece de golpe");
-            Require(std::fabs(CameraViewFar - lastFar) < 1300.0f, "el alcance salta");
+            Require(std::fabs(CameraViewFar - lastFar) < 4000.0f, "el alcance salta");
             Require((DrawDistance::range > 0.0f) == (gCamera3D.StepHorizon() > 0.0f), "la distancia de dibujado");
             lastWeight = gCamera3D.HorizonWeight(); lastFar = CameraViewFar;
         }
         const Orbit low = Measure();
         Require(std::fabs(low.down - CameraView::MinDown) < 0.01f && low.aim > start.aim, "tope de arriba");
         Require(gCamera3D.HorizonWeight() == 1.0f && gCamera3D.ShowsHorizon(), "sin horizonte");
-        Require(CameraViewFar == gCamera3D.HorizonRange() * 1.5f && gCamera3D.HorizonRange() * 0.85f >= distance + 1499.0f, "el héroe queda en la niebla");
+        Require(CameraViewFar == gCamera3D.HorizonRange() * 1.5f && std::fabs(gCamera3D.HorizonRange() * 0.85f - distance - CameraView::SeenBeyond) < 1.0f, "el héroe queda en la niebla");
         Require(std::fabs(Shortest(CameraAngle[2], 75.0f)) < 0.01f, "inclinar la gira");
         // Con la rueda no pasa de los topes.
         for (int notch : { -1, 1 }) {

@@ -4,6 +4,7 @@
 
 #include "stdafx.h"
 #include "render/DrawDistance.h"
+#include "render/Gfx.h"
 #include "globals.h"
 #include "functions.h"
 // AddTerrainLightClip @ 0x004F7800 (~74 lines) — adds clamped light to terrain buffer
@@ -101,6 +102,23 @@ void __cdecl RenderTerrainBlock(float xf, float yf, int xi, int yi, bool EditFla
     } while (row < 4);
 }
 
+// DESVIACION: el cuadro de tiles encierra más del doble de lo que entra en la pantalla; los
+// bloques que quedan afuera no se arman.  El margen es por el relieve entre los puntos medidos
+// y, con sombras, por las lomas de afuera que la echan adentro.
+static bool BlockOnScreen(int xi, int yi)
+{
+    float low = BackTerrainHeight[yi * 256 + xi], high = low;
+    for (int y = 0; y <= 4; y += 2)
+        for (int x = 0; x <= 4; x += 2) {
+            const float height = BackTerrainHeight[((yi + y) & 255) * 256 + ((xi + x) & 255)];
+            if (height < low) low = height;
+            if (height > high) high = height;
+        }
+    float center[3] = { (xi + 2) * 100.0f, (yi + 2) * 100.0f, (low + high) * 0.5f };
+    const float rise = (high - low) * 0.5f;
+    return (Frustum_TestSphere(center, sqrtf(80000.0f + rise * rise) + (Gfx::ShadowMaps() ? 400.0f : 100.0f)) & 0xff) != 0;
+}
+
 // RenderTerrainFrustrum @ 0x004F97E0 (~42 lines) — iterates visible terrain blocks
 void __cdecl RenderTerrainFrustrum(bool EditFlag) {
     // 0x004F97E0 — iterates visible terrain blocks in frustum bounds
@@ -120,10 +138,11 @@ void __cdecl RenderTerrainFrustrum(bool EditFlag) {
                 do {
                     unsigned short visible = TestFrustrum2D(blockX + 2.0f, centerY, -40.0f);
                     // DESVIACION: distancia de dibujado; el picking del mouse
-                    // (EditFlag) no prueba los bloques fuera del radio de detalle,
-                    // que con el alcance ampliado multiplicaban su costo.
-                    if (visible && EditFlag &&
-                        !DrawDistance::Detailed((blockX + 2.0f) * 100.0f, centerY * 100.0f))
+                    // (EditFlag) no prueba los bloques lejanos, que con el alcance
+                    // ampliado multiplicaban su costo.
+                    if (visible && SceneFlag == 5 &&
+                        !(EditFlag ? DrawDistance::Pickable((blockX + 2.0f) * 100.0f, centerY * 100.0f)
+                                   : BlockOnScreen(xi, yi)))
                         visible = 0;
                     if (visible || CameraTopViewEnabled != 0) {
                         RenderTerrainBlock(blockX, blockY, xi, yi, EditFlag);

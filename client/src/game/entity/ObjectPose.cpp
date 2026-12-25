@@ -4,6 +4,7 @@
 #include "game/entity/ObjectBounds.h"
 #include "functions.h"
 #include "globals.h"
+#include "render/BodyShading.h"
 #include "render/TransformWorkers.h"
 #include "render/TransformMath.h"
 #include "render/ResourceTables.h"
@@ -434,7 +435,8 @@ void ObjectPose_BeginBatch() {
         }
         if(fresh) { frozen.geometry=p.geometry;frozen.usedBones=p.usedBones; }
         if(o->Type!=0x145 && o->Type!=0xe1) AsModel(p.model.data())->LightEnable=o->LightEnable;
-        p.coefficients={0.8f,0.4f,0.2f};
+        const float* shading=BodyShading::Coefficients();
+        p.coefficients={shading[0],shading[1],shading[2]};
         jobs.push_back(&p);
         actualBones+=p.boneCount;
         if(p.geometry) for(const auto& mesh:p.transforms) actualVertices+=mesh.vertexCount+mesh.normalCount;

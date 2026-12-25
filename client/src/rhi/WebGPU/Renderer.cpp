@@ -52,7 +52,7 @@ var<private> u: Uniforms;
 @group(1) @binding(0) var tex: texture_2d<f32>;
 @group(1) @binding(1) var smp: sampler;
 // Sombras proyectadas: params = activa, intensidad, tamaño del texel, sesgo.
-// Iluminación mejorada: lighting = luces, intensidad, luz base; fx =
+// Iluminación mejorada: lighting = luces, intensidad, luz base, claridad; fx =
 // cáusticas, tiempo; lights = por luz posición + alcance, color.
 struct Shadow { lightViewProj: mat4x4f, inverseView: mat4x4f, params: vec4f,
                 lighting: vec4f, fx: vec4f, lights: array<vec4f, 128> };
@@ -207,6 +207,22 @@ fn shadowFactor(world: vec3f) -> f32 {
     let edge = smoothstep(0.0, 0.1, min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y)));
     return mix(1.0, mix(1.0 - shadow.params.y, 1.0, lit), edge);
 }
+// Hacia el sol, como la sombra (ShadowLight: la luz viaja hacia (-0.5, 0, -1)).
+const SunDirection = vec3f(0.447, 0.0, 0.894);
+// La sombra le saca a una malla la luz del sol. Al lado que no lo mira ya no le
+// llega (BodyShading.h): sombrearlo otra vez lo dejaba negro.
+fn sunShade(world: vec3f, normal: vec3f) -> f32 {
+    let length2 = dot(normal, normal);
+    if (length2 < 1e-6) { return shadowFactor(world); }
+    let facing = smoothstep(-0.1, 0.35, dot(normal, SunDirection) * inverseSqrt(length2));
+    return mix(1.0, shadowFactor(world), facing);
+}
+// Claridad (opción): sube lo oscuro y casi no toca lo claro, sin cambiar el tono.
+// Con 1.6, lo que está al 10 % pasa al 15 % y lo que está al 80 %, al 87 %.
+fn lighten(c: vec3f) -> vec3f {
+    let gain = shadow.lighting.w;
+    return c * (gain / (1.0 + (gain - 1.0) * max(max(c.r, c.g), c.b)));
+}
 // Catmull-Rom con los 16 texels del nivel 0 (textureLoad: el 0.97k usa casi
 // siempre filtro nearest, así que el sampler no sirve para interpolar).
 // lo y hi: primer y último texel de la imagen (los de la textura, si no hay
@@ -340,7 +356,7 @@ fn sceneLight(c: vec3f, albedo: vec3f, world: vec3f, normal: vec3f) -> vec3f {
     }
     // DESVIACION: sombras proyectadas (opción), antes de la niebla.
     if (u.extra.y != 0 && shadow.params.x > 0.5) {
-        c = vec4f(c.rgb * shadowFactor(in.world), c.a);
+        c = vec4f(c.rgb * sunShade(in.world, in.normal), c.a);
     }
     // DESVIACION: iluminación mejorada (luces por píxel, cáusticas).
     if (u.extra.z != 0 && (shadow.lighting.x > 0.5 || shadow.fx.x > 0.0 || shadow.lighting.z != 1.0)) {
@@ -350,6 +366,7 @@ fn sceneLight(c: vec3f, albedo: vec3f, world: vec3f, normal: vec3f) -> vec3f {
         let albedo = select(c.rgb, t.rgb, u.flags.x != 0);
         c = vec4f(sceneLight(c.rgb, albedo, in.world, n), c.a);
     }
+    if (u.extra.z != 0) { c = vec4f(lighten(c.rgb), c.a); }
     let fog = u.flags.w;
     if (fog != 0) {
         let d = in.fogDistance;
@@ -381,7 +398,7 @@ struct Skin {
 struct ShadowUniform {
     float lightViewProj[16], inverseView[16];
     float params[4];   // activa, intensidad, tamaño del texel, sesgo
-    float lighting[4]; // iluminación mejorada: luces, intensidad, luz base
+    float lighting[4]; // iluminación mejorada: luces, intensidad, luz base, claridad
     float fx[4];       // cáusticas, tiempo
     float lights[128][4];   // por luz: posición + alcance, color
 };
@@ -413,8 +430,9 @@ struct TextureSlot {
 };
 
 // ── Grabación del cuadro ────────────────────────────────────────────────────
-// Clase de vértice del pipeline, en los bits altos de PipelineKey::topology.
-enum Kind : uint8_t { Immediate = 0, Resident = 1 };
+// Clase del pipeline, en los bits altos de PipelineKey::topology: malla residente, y
+// lo que pinta una sola vez cada píxel (Cap::StencilTest: la sombra plana).
+enum Kind : uint8_t { Resident = 1, Once = 2 };
 struct PipelineKey {
     uint8_t topology = 0, blend = 0, src = 0, dst = 0, depthTest = 0, depthFunc = 0, depthWrite = 0, cull = 0;
     uint64_t Value() const {
@@ -488,7 +506,8 @@ struct State {
     std::unordered_map<const void*, GpuMesh> meshes;
     bool residentEnabled = true;
     WGPUTexture depth = nullptr;
-    WGPUTextureView depthView = nullptr;
+    // La vista entera (con stencil), para dibujar, y sólo la profundidad, para leerla.
+    WGPUTextureView depthView = nullptr, depthRead = nullptr;
     unsigned depthWidth = 0, depthHeight = 0;
     // MSAA: color multisample que cada pasada resuelve sobre la textura del cuadro.
     WGPUTexture msaa = nullptr;
@@ -854,7 +873,7 @@ WGPUBindGroup TextureGroup(TextureSlot& slot) {
 WGPURenderPipeline Pipeline(const PipelineKey& key) {
     auto it = g.pipelines.find(key.Value());
     if (it != g.pipelines.end()) return it->second;
-    const bool resident = (key.topology >> 4) == Resident;
+    const bool resident = (key.topology >> 4) & Resident;
     static const WGPUVertexAttribute attributes[3] = {
         {nullptr, WGPUVertexFormat_Float32x3, offsetof(Vertex, position), 0},
         {nullptr, WGPUVertexFormat_Float32x4, offsetof(Vertex, color), 1},
@@ -888,9 +907,15 @@ WGPURenderPipeline Pipeline(const PipelineKey& key) {
 
     // Sin depth test, OpenGL tampoco escribe profundidad.
     WGPUDepthStencilState depth = WGPU_DEPTH_STENCIL_STATE_INIT;
-    depth.format = WGPUTextureFormat_Depth24Plus;
+    depth.format = WGPUTextureFormat_Depth24PlusStencil8;
     depth.depthWriteEnabled = key.depthTest && key.depthWrite ? WGPUOptionalBool_True : WGPUOptionalBool_False;
     depth.depthCompare = key.depthTest ? Compare(Gfx::Compare(key.depthFunc)) : WGPUCompareFunction_Always;
+    if ((key.topology >> 4) & Once) {
+        // Los triángulos de una sombra se superponen: el primero que cae en un píxel
+        // lo marca y los demás no lo vuelven a oscurecer (referencia 0).
+        depth.stencilFront.compare = depth.stencilBack.compare = WGPUCompareFunction_Equal;
+        depth.stencilFront.passOp = depth.stencilBack.passOp = WGPUStencilOperation_IncrementClamp;
+    }
 
     WGPURenderPipelineDescriptor d = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
     d.layout = g.pipelineLayout;
@@ -1006,6 +1031,7 @@ PipelineKey StateKey(uint8_t topology) {
     const auto& s = RenderState::Get();
     PipelineKey key;
     key.topology = topology;
+    if (s.caps[RenderState::CapIndex(Cap::StencilTest)]) key.topology |= Once << 4;
     key.blend = s.caps[RenderState::CapIndex(Cap::Blend)];
     key.src = uint8_t(s.blendSource); key.dst = uint8_t(s.blendDestination);
     key.depthTest = s.caps[RenderState::CapIndex(Cap::DepthTest)];
@@ -1068,15 +1094,19 @@ Pass& CurrentPass() {
 void EnsureDepth(unsigned width, unsigned height) {
     if (g.depth && g.depthWidth == width && g.depthHeight == height) return;
     if (g.depthView) wgpuTextureViewRelease(g.depthView);
+    if (g.depthRead) wgpuTextureViewRelease(g.depthRead);
     if (g.depth) wgpuTextureRelease(g.depth);
     WGPUTextureDescriptor d = WGPU_TEXTURE_DESCRIPTOR_INIT;
     d.size = {width, height, 1};
-    d.format = WGPUTextureFormat_Depth24Plus;
+    d.format = WGPUTextureFormat_Depth24PlusStencil8;
     // Se lee en la niebla por profundidad.
     d.usage = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding;
     d.sampleCount = Samples();
     g.depth = wgpuDeviceCreateTexture(GetDevice(), &d);
     g.depthView = wgpuTextureCreateView(g.depth, nullptr);
+    WGPUTextureViewDescriptor read = WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT;
+    read.aspect = WGPUTextureAspect_DepthOnly;
+    g.depthRead = wgpuTextureCreateView(g.depth, &read);
     g.depthWidth = width; g.depthHeight = height;
 }
 
@@ -1284,6 +1314,7 @@ void ReleaseObjects() {
     if (g.uniformBuffer) wgpuBufferRelease(g.uniformBuffer);
     if (g.indexBuffer) wgpuBufferRelease(g.indexBuffer);
     if (g.depthView) wgpuTextureViewRelease(g.depthView);
+    if (g.depthRead) wgpuTextureViewRelease(g.depthRead);
     if (g.msaaView) wgpuTextureViewRelease(g.msaaView);
     if (g.msaa) wgpuTextureRelease(g.msaa);
     if (g.postGroup) wgpuBindGroupRelease(g.postGroup);
@@ -1902,7 +1933,7 @@ bool EnsureAtmosphere() {
     return g.atmosphereMultiply && g.atmosphereAdd && g.atmosphereSky && g.atmosphereBuffer;
 }
 void EncodeAtmosphere(WGPUCommandEncoder encoder, unsigned width, unsigned height) {
-    if (!g.depthView || !EnsureAtmosphere()) return;
+    if (!g.depthRead || !EnsureAtmosphere()) return;
     // Viewport de OpenGL (origen abajo) a píxeles desde arriba, dentro del cuadro.
     const int* v = g.atmosphereViewport;
     const float x = float(std::max(0, v[0]));
@@ -1915,7 +1946,7 @@ void EncodeAtmosphere(WGPUCommandEncoder encoder, unsigned width, unsigned heigh
     g.atmosphere.viewport[2] = float(v[2]); g.atmosphere.viewport[3] = float(v[3]);
     wgpuQueueWriteBuffer(GetQueue(), g.atmosphereBuffer, 0, &g.atmosphere, sizeof(g.atmosphere));
     WGPUBindGroupEntry entries[2] = {WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT};
-    entries[0].binding = 0; entries[0].textureView = g.depthView;
+    entries[0].binding = 0; entries[0].textureView = g.depthRead;
     entries[1].binding = 1; entries[1].buffer = g.atmosphereBuffer; entries[1].size = sizeof(State::Atmosphere);
     WGPUBindGroupDescriptor bd = WGPU_BIND_GROUP_DESCRIPTOR_INIT;
     bd.layout = g.atmosphereLayout; bd.entryCount = 2; bd.entries = entries;
@@ -2901,7 +2932,7 @@ void UploadWaterMask(const unsigned char* mask) {
     Write(g.waterMask, 0, 0, side, side, rgba);
 }
 void EncodeWater(WGPUCommandEncoder encoder, unsigned width, unsigned height) {
-    if (!g.depthView || !EnsureWater()) return;
+    if (!g.depthRead || !EnsureWater()) return;
     const int* v = g.waterViewport;
     const float x = float(std::max(0, v[0]));
     const float w = std::min(float(v[2]), float(width) - x);
@@ -2943,7 +2974,7 @@ void EncodeWater(WGPUCommandEncoder encoder, unsigned width, unsigned height) {
     }
     WGPUBindGroupEntry entries[6] = {WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT,
                                      WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT, WGPU_BIND_GROUP_ENTRY_INIT};
-    entries[0].binding = 0; entries[0].textureView = g.depthView;
+    entries[0].binding = 0; entries[0].textureView = g.depthRead;
     entries[1].binding = 1; entries[1].buffer = g.waterBuffer; entries[1].size = sizeof(State::Water);
     entries[2].binding = 2; entries[2].textureView = g.waterSceneView;
     entries[3].binding = 3; entries[3].sampler = g.waterSampler;
@@ -3144,6 +3175,8 @@ void EncodePasses() {
         depth.depthLoadOp = pass.clearDepth ? WGPULoadOp_Clear : WGPULoadOp_Load;
         depth.depthStoreOp = WGPUStoreOp_Store;
         depth.depthClearValue = 1.0f;
+        depth.stencilLoadOp = depth.depthLoadOp;
+        depth.stencilStoreOp = WGPUStoreOp_Store;
         WGPURenderPassDescriptor rp = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
         rp.colorAttachmentCount = 1;
         rp.colorAttachments = &color;
@@ -3339,7 +3372,7 @@ void ShadowScene(bool begin, const float* focus, float strength) {
     g.atmosphere.params[0] = 0.0f;
     g.atmosphere.sky0[3] = 0.0f;
     // Sin Lighting() en el cuadro, la luz queda como la del 0.97k.
-    g.shadow.lighting[0] = 0.0f; g.shadow.lighting[1] = 0.0f; g.shadow.lighting[2] = 1.0f;
+    g.shadow.lighting[0] = 0.0f; g.shadow.lighting[1] = 0.0f; g.shadow.lighting[2] = 1.0f; g.shadow.lighting[3] = 1.0f;
     g.shadow.fx[0] = 0.0f;
     if (!g.shadowScene) return;
     if (!ShadowLight::Invert(RenderState::Top(Gfx::Matrix::ModelView), g.shadow.inverseView)) { g.shadowScene = false; return; }
@@ -3411,7 +3444,7 @@ void Water(const float* params) {
     before.resize(kept);
 }
 void WaterMask(const unsigned char* mask) { if (g.ready) ::WebGPU::UploadWaterMask(mask); }
-// Ver Gfx::Lighting: [0] luces, [1] intensidad, [2] luz base, [4] cáusticas,
+// Ver Gfx::Lighting: [0] luces, [1] intensidad, [2] luz base, [3] claridad, [4] cáusticas,
 // [5] tiempo, [8] sombra del sol, [9] suavidad; desde [12], 8 floats por luz.
 void Lighting(const float* params) {
     if (!g.ready || !g.shadowScene) return;
@@ -3419,6 +3452,7 @@ void Lighting(const float* params) {
     g.shadow.lighting[0] = float(count);
     g.shadow.lighting[1] = params[1];
     g.shadow.lighting[2] = params[2];
+    g.shadow.lighting[3] = params[3];
     g.shadow.fx[0] = params[4];
     g.shadow.fx[1] = params[5];
     std::memcpy(g.shadow.lights, params + 12, size_t(count) * 8 * sizeof(float));
@@ -3557,7 +3591,7 @@ void Submit(unsigned mode, const Vertex* vertices, std::size_t count) {
     // Un lote igual al anterior y pegado a él se suma a ese dibujo (no en
     // strips: unirlos conectaría primitivas que no lo están).
     auto& draws = ::WebGPU::CurrentPass().draws;
-    const bool list = key.topology != WGPUPrimitiveTopology_LineStrip && key.topology != WGPUPrimitiveTopology_TriangleStrip;
+    const bool list = topology != WGPUPrimitiveTopology_LineStrip && topology != WGPUPrimitiveTopology_TriangleStrip;
     if (list && !draws.empty()) {
         auto& last = draws.back();
         if (!last.vertexBuffer && last.pipeline == draw.pipeline && last.textureGroup == draw.textureGroup &&

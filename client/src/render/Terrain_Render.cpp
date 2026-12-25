@@ -9,6 +9,10 @@
 #include "render/WorldEffects.h"
 #include "game/core/RenderDerivedState.h"
 #include "render/DrawDistance.h"
+#include "render/Camera.h"
+#include "render/Gfx.h"
+#include "render/ModelBounds.h"
+#include "render/ShadowLight.h"
 
 // External helpers
 extern unsigned short __cdecl TestFrustrum2D(float x, float y, float z);
@@ -31,6 +35,32 @@ extern void __cdecl HashTable_Insert(void *ctx, void *obj, void *key);
 // la cámara final, NO un fix de bug del port.
 static const float OBJECT_CULL_EXTRA_MARGIN = 270.0f;   // -30 - 270 = Range ≈ -300
 
+// DESVIACION: el cuadro de tiles encierra más del doble de lo que entra en la pantalla.  De cada
+// objeto se prueba además la esfera de su modelo contra el frustum de verdad, y el que de tan
+// lejos no se nota, por chico o por la niebla, no se dibuja ni se mueve: así el horizonte llega
+// mucho más lejos con el mismo trabajo.
+namespace {
+struct Look {
+    bool noticed = true;    // se nota desde la cámara
+    bool onScreen = true;   // entra en la pantalla, o su sombra
+    bool shades = true;     // está donde hay mapa de sombras
+};
+Look LookAt(const OBJECT& object, bool shadows)
+{
+    Look look;
+    const float radius = ModelBounds_Radius(object.Type) * object.Scale;
+    if (!(radius > 0.0f)) return look;
+    float at[3] = { object.Position[0], object.Position[1], object.Position[2] };
+    const float dx = at[0] - CameraPosition[0], dy = at[1] - CameraPosition[1], dz = at[2] - CameraPosition[2];
+    const float distance = sqrtf(dx * dx + dy * dy + dz * dz);
+    look.noticed = distance <= radius || radius * Camera_Seen(distance) >= distance * 0.003f;
+    // La luz cae en 1:2: la sombra de lo que está a `radius` del pie llega a 1.12 veces.
+    look.onScreen = (Frustum_TestSphere(at, (shadows ? radius * 1.25f : radius) + 150.0f) & 0xff) != 0;
+    look.shades = DrawDistance::FromHero(at[0], at[1]) < ShadowLight::Radius * 1.5f + radius;
+    return look;
+}
+}
+
 static void Terrain_ProcessObjects(bool simulation)
 {
     // DESVIACION (DLL Antilag, ret en 0x004FD800): sin objetos del mapa.
@@ -39,6 +69,10 @@ static void Terrain_ProcessObjects(bool simulation)
     if (gMapManager.GetCurrentMap() == MAP_ICARUS) {
         z_offset = -10.0f;
     }
+
+    const bool inWorld = SceneFlag == 5 && CameraTopViewEnabled == '\0', shadows = Gfx::ShadowMaps();
+    bool casting = true;
+    const auto cast = [&casting](bool on) { if (on != casting) Gfx::SetShadowCasting(casting = on); };
 
     SceneObjectCell* chunk_ptr = g_ObjectBucketGrid;
 
@@ -80,8 +114,8 @@ static void Terrain_ProcessObjects(bool simulation)
                         // (mejora intencional, ver OBJECT_CULL_EXTRA_MARGIN arriba).
                         float ez = z_offset + *(float*)(entity + 0xd0) - OBJECT_CULL_EXTRA_MARGIN;
                         vis = TestFrustrum2D(ex, ey, ez);
-                        // DESVIACION: distancia de dibujado; lejos, sólo el terreno.
-                        if (vis && !DrawDistance::Detailed(*(float*)(entity + 0x10), *(float*)(entity + 0x14))) vis = 0;
+                        const Look look = vis && inWorld ? LookAt(*AsObject(entity), shadows) : Look{};
+                        if (!look.noticed) vis = 0;
                         if (simulation) AsObject(entity)->Visible = (BYTE)vis;
 
                         if ((char)vis != '\0' || CameraTopViewEnabled != '\0')
@@ -96,8 +130,12 @@ static void Terrain_ProcessObjects(bool simulation)
 
                                 WorldEffects_Tick((intptr_t)entity);
                             } else {
-                                RenderDerivedState_SaveObject(entity);
-                                Entity_PrepareRender((unsigned char*)entity, 0, 0, '\0');
+                                if (look.onScreen) {
+                                    cast(look.shades);
+                                    RenderDerivedState_SaveObject(entity);
+                                    Entity_PrepareRender((unsigned char*)entity, 0, 0, '\0');
+                                }
+                                // Un brillo puede asomar aunque el modelo quede afuera.
                                 WorldEffects_Draw(AsObject(entity));
                             }
                         }
@@ -115,6 +153,7 @@ static void Terrain_ProcessObjects(bool simulation)
         chunk_y += 0x10;
     }
     while (chunk_y < 0x108);
+    cast(true);
 
     // Login/char-select fallback: only seed the frustum-visible flag and let
     // Entity_RenderAll_3D drive the actual draw path.

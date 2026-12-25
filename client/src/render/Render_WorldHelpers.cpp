@@ -1159,11 +1159,10 @@ bool __cdecl MoveMainCamera(void) {
         // (kScreenVectorDepth).
         CameraViewFar = 3000.0f * FarPlaneToGround(focus[2] - 150.0f);
         // DESVIACION: inclinada hacia el horizonte el borde lo tapa la niebla
-        // (Render_Scene3D), y vale la distancia de dibujado que eligió el jugador.  Más
-        // allá del alcance normal sólo se dibuja el terreno (DrawDistance).
+        // (Render_Scene3D), y vale la distancia de dibujado que eligió el jugador.
         const float horizon = gCamera3D.StepHorizon(), range = gCamera3D.HorizonRange(), scale = gUserSettings.DrawDistanceScale();
         if (horizon > 0.0f) CameraViewFar += (range * scale - CameraViewFar) * horizon;
-        DrawDistance::Set(focus[0], focus[1], horizon > 0.0f && scale > 1.0f ? range * 1.25f : 0.0f);
+        DrawDistance::Set(focus[0], focus[1], horizon > 0.0f ? DrawDistance::DetailRange * scale : 0.0f);
         CameraDistance = 1000.0f;                    // CameraDistance
         gCamera3D.Place(view);                       // pitch después de la posición
     }

@@ -501,9 +501,10 @@ O backend ativo e a placa ficam no `debug.log` ao iniciar (por exemplo
 
 ### Opções gráficas
 
-Todas são desvios em relação ao original e começam desligadas: com os valores
-padrão a imagem é igual à do 0.97k. São alteradas no mesmo submenu, **Opções →
-Tela → Avançado → Gráficos**, e salvas em `[Window]`.
+Todas são desvios em relação ao original e, menos `Brightness`, começam desligadas:
+com ela em `0` e as outras no padrão a imagem é igual à do 0.97k. São alteradas no
+mesmo submenu, **Opções → Tela → Avançado → Gráficos** (`Brightness`, em
+**Iluminação**), e salvas em `[Window]`.
 
 | Chave | Valores | O que faz |
 |---|---|---|
@@ -511,7 +512,8 @@ Tela → Avançado → Gráficos**, e salvas em `[Window]`.
 | `Sharpness` | `0` a `3` | Realce de bordas na imagem 3D; `3` é o máximo do AMD CAS. |
 | `Antialiasing` | `0` desligado, `1` FXAA, `2` MSAA 4x, `3` MSAA 4x + FXAA | O MSAA é aplicado ao reiniciar. |
 | `Shadows` | `0` sombra plana do original, `1` suaves, `2` fortes | Sombras projetadas com mapa de sombras. |
-| `DrawDistance` | `0` a `3` (×1, ×1,5, ×2, ×3) | Alcance de desenho quando se vê o horizonte. Ao longe só o terreno é desenhado. |
+| `DrawDistance` | `0` a `3` (×1, ×1,3, ×1,6, ×2) | Alcance de desenho quando se vê o horizonte: no normal, a névoa se fecha 42 casas além do herói. |
+| `Brightness` | `0` original, `1` clara, `2` mais clara, `3` muito clara | Clareia o que está escuro no mapa (personagens, objetos e chão) sem estourar o que é claro. |
 | `HDTextures` | `0` / `1` | Usa as versões `-hd` que estiverem ao lado dos arquivos (veja [Pacote HD](#pacote-hd)). O repo traz um pacote de texturas ×2; aplicado ao reiniciar. |
 
 As **visões** (tecla **Z** ou roda do mouse) aproximam e afastam a câmera, e as

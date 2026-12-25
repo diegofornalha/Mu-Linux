@@ -129,6 +129,7 @@ void CUserSettings::Load(const char* iniPath)
     m_HDTextures = m_StartupHDTextures = ReadOption(Opt::kHDTextures, iniPath) != 0;
     m_Shadows = ReadOption(Opt::kShadows, iniPath);
     m_DynamicLights = ReadOption(Opt::kDynamicLights, iniPath);
+    m_Brightness = ReadOption(Opt::kBrightness, iniPath);
     m_Bloom = ReadOption(Opt::kBloom, iniPath);
     m_Sky = ReadOption(Opt::kSky, iniPath) != 0;
     m_Underwater = ReadOption(Opt::kUnderwater, iniPath);
@@ -311,6 +312,13 @@ void CUserSettings::SetDynamicLights(int level)
     if (!Opt::InRange(Opt::kDynamicLights, level)) return;
     m_DynamicLights = level;
     SaveInt(Opt::kDynamicLights.section, Opt::kDynamicLights.key, level);
+}
+
+void CUserSettings::SetBrightness(int level)
+{
+    if (!Opt::InRange(Opt::kBrightness, level)) return;
+    m_Brightness = level;
+    SaveInt(Opt::kBrightness.section, Opt::kBrightness.key, level);
 }
 
 void CUserSettings::SetBloom(int level)

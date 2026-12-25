@@ -10,6 +10,7 @@
 #include "net/Net.h"
 #include "game/entity/ObjectBounds.h"
 #include "game/entity/ObjectPose.h"
+#include "render/BodyShading.h"
 #include "render/Skinning.h"
 #include "render/TransformMath.h"
 #include "render/TransformWorkers.h"
@@ -172,9 +173,9 @@ void __cdecl Skeleton_Transform(void* this_, float* boneMatrices, float* param_2
         transformCount+=vc+nc;
     }
     // No despertar trabajadores para las numerosas mallas pequeñas del juego.
-    const float transformCoefficients[3]={0.8f,0.4f,0.2f};
+    const float* const shading=BodyShading::Coefficients();
     bool transformed = parallelSafe && ObjectPose_RestoreGeometry(this_,(const float*)(uintptr_t)param_1,
-        _DAT_005597c8,param_5,local_54+6,transformCoefficients,(float*)&DAT_0584621c,
+        _DAT_005597c8,param_5,local_54+6,shading,(float*)&DAT_0584621c,
         (float*)&DAT_06f433bc,(float*)&DAT_077e298c);
     if (!transformed && parallelSafe && transformCount >= 4096) {
         static std::vector<TransformMath::Mesh> transformMeshes;
@@ -207,7 +208,7 @@ void __cdecl Skeleton_Transform(void* this_, float* boneMatrices, float* param_2
                 (const float*)(uintptr_t)param_1,_DAT_005597c8,*(float*)&((BMD*)(uintptr_t)(this_))->BodyScale,
                 {*(float*)&((BMD*)(uintptr_t)(this_))->BodyOrigin[0],*(float*)&((BMD*)(uintptr_t)(this_))->BodyOrigin[1],*(float*)&((BMD*)(uintptr_t)(this_))->BodyOrigin[2]},
                 {local_54[6],local_54[7],local_54[8]},
-                {0.8f,0.4f,0.2f},
+                {shading[0],shading[1],shading[2]},
                 _DAT_005597c8==1.0f,param_5!='\0',*(char*)&((BMD*)(uintptr_t)(this_))->LightEnable!='\0'};
             auto& workers=TransformWorkers::SharedTeam();
             workers.Run(transformCount,&batch,TransformMath::Run);
@@ -328,8 +329,8 @@ void __cdecl Skeleton_Transform(void* this_, float* boneMatrices, float* param_2
                 // dot(transformed_light_dir, transformed_normal):
                 // Ghidra local_38 == local_54[7] (Y), local_34 == local_54[8] (Z).
                 float lit = (local_54[7] * pfNrmBase[1] + local_54[6] * pfNrmBase[0] + local_54[8] * pfNrmBase[2])
-                            * 0.8f + 0.4f;
-                if (lit < 0.2f) lit = 0.2f;
+                            * shading[0] + shading[1];
+                if (lit < shading[2]) lit = shading[2];
                 *local_68 = lit;
             }
             local_68++;       // light buffer += 1 float
@@ -358,10 +359,10 @@ void __cdecl Skeleton_Transform(void* this_, float* boneMatrices, float* param_2
         skinSources.push_back({mesh,vp,np,(const float*)((const char*)&DAT_0584621c+i*180000),
             (const float*)&DAT_077e298c+i*15000,vc,nc});
     }
-    const float zero[3]{},coefficients[3]{0.8f,0.4f,0.2f};
+    const float zero[3]{};
     Skinning::Capture(this_,(const float*)(uintptr_t)param_1,(std::min)(200,int(*(short*)((char*)this_+0x22))),
         _DAT_005597c8,param_5?*(float*)&((BMD*)(uintptr_t)(this_))->BodyScale:1.f,
-        param_5?(float*)((char*)this_+0x6c + BMD_FIELD_SHIFT):zero,local_54+6,coefficients,skinSources.data(),skinSources.size());
+        param_5?(float*)((char*)this_+0x6c + BMD_FIELD_SHIFT):zero,local_54+6,shading,skinSources.data(),skinSources.size());
     if (diagInGame && s_xform_dbg < 200) s_xform_dbg++;
     // El editor usa los extremos de la malla; la ruta normal, los bounds locales.
     const float* boundsMin = EditFlag == 2 ? local_54 : param_2;

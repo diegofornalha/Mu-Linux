@@ -400,7 +400,7 @@ void Names()
         gCamera3D.TurnByMouse({ 0.0f, -0.5f });
         Step();
         const float fog = CameraViewFar * (1.0f - 0.15f * gCamera3D.HorizonWeight());
-        Require(shown(fog - 1.0f) && !shown(fog + 1.0f) && std::fabs(fog - last) < 150.0f, "la niebla no tapa los nombres");
+        Require(shown(fog - 1.0f) && !shown(fog + 1.0f) && std::fabs(fog - last) < 600.0f, "la niebla no tapa los nombres");
         last = fog;
     }
     Require(gCamera3D.HorizonWeight() == 1.0f && last == Camera_FogEnd() && last < CameraViewFar, "la prueba no llegó al horizonte");

@@ -125,6 +125,11 @@ void EndShadowScene();
 // Dentro de la escena, lo dibujado con casting en false recibe sombra pero no
 // la proyecta (p. ej. el pasto). Cada escena empieza con casting en true.
 void SetShadowCasting(bool enabled);
+// DESVIACION: la sombra plana del 0.97k (BMD__RenderBodyShadow) es negra; entre
+// Begin y End es translúcida (strength, si el que dibuja no pidió otra) y cada píxel
+// se oscurece una sola vez. Sólo WebGPU: con GL devuelve false y no cambia nada.
+bool BeginFlatShadow(float strength);
+void EndFlatShadow();
 // Marca los objetos del mapa: donde el agua se redibuja (Noria, Devias) los
 // aditivos, que no escriben profundidad, se dibujan encima de ella.
 void SetMapObjects(bool active);
@@ -206,11 +211,12 @@ struct SmallLightScope {
 // Al empezar el tick del mundo, donde Terrain_Water limpia la grilla de luz.
 void BeginLightTick();
 // Dentro de la escena, una vez por cuadro: luces por píxel (dynamicLights) con
-// su intensidad, alcance y la luz base; cáusticas bajo el agua; y cuánto y qué
+// su intensidad, alcance y la luz base; la claridad; cáusticas bajo el agua; y cuánto y qué
 // tan suave se ve la sombra del sol.
 struct SceneLight {
     bool dynamicLights = false;
     float gain = 0.0f, base = 1.0f, radius = 1.0f;
+    float brightness = 1.0f;     // cuánto se aclara lo oscuro (1 = nada)
     float caustics = 0.0f;
     float sunShadow = 1.0f, shadowSoftness = 1.0f;
     float time = 0.0f;           // segundos

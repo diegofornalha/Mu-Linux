@@ -393,6 +393,8 @@ const GATEWAY = (LOCAL_PAGE && new URLSearchParams(location.search).get('gw'))
 // que cualquier página común).
 const OPTIONS = [
   { title: 'Gráficos' },
+  { label: 'Claridade', section: 'Window', key: 'Brightness', def: 1, choices: [
+    [0, 'Original'], [1, 'Clara'], [2, 'Mais clara'], [3, 'Muito clara']] },
   // Las que llevan "q" cambian con el nivel de calidad (las columnas de QUALITY).
   { label: 'Texturas', section: 'Window', key: 'TextureQuality', def: 2, touch: 0, q: [0, 1, 2, 2], choices: [
     [0, 'Originais'], [1, 'Suaves de longe'], [2, 'Suaves e detalhadas']] },
@@ -408,7 +410,7 @@ const OPTIONS = [
   { label: 'Brilho (bloom)', section: 'Window', key: 'Bloom', def: 1, touch: 0, q: [0, 1, 1, 2], choices: [
     [0, 'Não'], [1, 'Normal'], [2, 'Alto']] },
   { label: 'Distância de desenho', section: 'Window', key: 'DrawDistance', def: 1, touch: 0, q: [0, 0, 1, 2], choices: [
-    [0, 'Normal'], [1, 'x1.5'], [2, 'x2'], [3, 'x3']] },
+    [0, 'Normal'], [1, 'x1.3'], [2, 'x1.6'], [3, 'x2']] },
   { label: 'Água melhorada', section: 'Window', key: 'WorldWater', def: 1, touchLow: 0, q: [0, 1, 1, 1], check: true },
   { label: 'Efeito debaixo d\'água', section: 'Window', key: 'Underwater', def: 2, touch: 1, touchLow: 0, choices: [
     [0, 'Não'], [1, 'Sem ondulação'], [2, 'Completo']] },

@@ -637,6 +637,16 @@ void NetRecv_45(BYTE* Msg, int Size, BYTE hdr, BYTE sub, bool bEncrypted)
     NetLog("NET: -> 0x45 ViewportChange count=%d transformed=%d", count, transformed);
 }
 
+// DESVIACION: el server los manda recién a 15 casillas, y con el horizonte a la vista los que
+// llegaban caminando aparecían de golpe: a los de lejos se los funde en menos de un segundo.
+static void FadeInFromAfar(CHARACTER* c)
+{
+    const auto* hero = AsCharacter(Hero);
+    if (!hero || (std::max)(abs(c->PositionX - hero->PositionX), abs(c->PositionY - hero->PositionY)) < 9) return;
+    c->Object.Alpha = 0.0f;
+    c->Object.AlphaTarget = 1.0f;
+}
+
 // 0x13
 void NetRecv_13(BYTE* Msg, int Size, BYTE hdr, BYTE sub, bool bEncrypted)
 {
@@ -724,8 +734,9 @@ void NetRecv_13(BYTE* Msg, int Size, BYTE hdr, BYTE sub, bool bEncrypted)
             }
             if (create) {
                 AppearMonster((intptr_t)slot);
-            } else if (Path_FindRoute(x, y, tx, ty, FieldAddress(slot, &c->PathCurrent), 0.0f)) {
-                c->Movement = 1;
+            } else {
+                FadeInFromAfar(c);
+                if (Path_FindRoute(x, y, tx, ty, FieldAddress(slot, &c->PathCurrent), 0.0f)) c->Movement = 1;
             }
             int spawnSlot = (int)((slot - basePtr) / CHARACTER_STRIDE);
             NetLog("NET:    0x13 spawn monster slot=%d id=%d type=%d pos=(%d,%d) dst=(%d,%d) create=%d rot=%.0f",
@@ -839,6 +850,7 @@ void NetRecv_1F(BYTE* Msg, int Size, BYTE hdr, BYTE sub, bool bEncrypted)
         ApplyPersistentSkillEffect97k(summon, viewSkillState, 1);
 
         if (create) AppearMonster((intptr_t)summon);
+        else FadeInFromAfar(AsCharacter(summon));
         NetLog("NET:    0x1F summon id=%d type=%d owner=%s pos=(%d,%d)",
                key, type, owner, x, y);
     }

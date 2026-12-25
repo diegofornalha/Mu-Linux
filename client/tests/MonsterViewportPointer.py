@@ -8,7 +8,7 @@ entidad, lo que hace el binario:
 - PositionX/Y y TargetX/Y quedan en la casilla actual (el destino sólo va a
   la ruta), el facing sale del nibble alto de e[10] y el buff de e[4..5].
 También que el handler no pise lo que deja CreateCharacterPointer (Alpha,
-MoveSpeed, Visible).
+MoveSpeed, Visible), salvo el fundido (desviación) de los que llegan de lejos.
 
 Windows: python tests/MonsterViewportPointer.py --architecture Win32
 Windows x64: python tests/MonsterViewportPointer.py --architecture x64
@@ -23,8 +23,10 @@ def harness():
     records = "\n".join(re.search(r"struct " + n + r"\s*\{.*?\n\};", header, re.S).group()
                         for n in ("OBJECT", "PART_t", "CHARACTER"))
     field = re.search(r"template <class B, class F> inline B FieldAddress\(B, F\* field\)\n\{.*?\n\}", header, re.S).group()
-    handler = function(read_source("src/net/Recv/Recv_Viewport.cpp"), "NetRecv_13")
+    viewport = read_source("src/net/Recv/Recv_Viewport.cpp")
+    handler = function(viewport, "FadeInFromAfar") + "\n" + function(viewport, "NetRecv_13")
     return r'''
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -41,6 +43,7 @@ void Require(bool v,const char* what){if(!v){std::fprintf(stderr,"0x13: %s\n",wh
 #pragma pack(pop)
 ''' + field + r'''
 CHARACTER* AsCharacter(void* p){return static_cast<CHARACTER*>(p);}
+CHARACTER hero;void* Hero;
 CHARACTER pool[16];std::uintptr_t CharactersClient=reinterpret_cast<std::uintptr_t>(pool);
 void NetLog(const char*,...){}
 namespace EntityView{constexpr int MonsterKind=2;}
@@ -64,8 +67,10 @@ template<class... A> void PlayBuffer(A...){Require(false,"PlayBuffer sin Telepor
 ''' + handler + r'''
 int main(){
     unsigned cases=0;
-    for(int flags=0;flags<8;++flags){
-        const bool create=flags&1;routeOk=(flags&2)!=0;const bool c2=(flags&4)!=0;
+    // Sin héroe todavía (al entrar), con uno al lado y con uno a 15 casillas.
+    for(int flags=0;flags<24;++flags){
+        const bool create=flags&1;routeOk=(flags&2)!=0;const bool c2=(flags&4)!=0,far=flags>=16;
+        Hero=flags<8?nullptr:&hero;hero.PositionX=far?85:95;hero.PositionY=112;
         created=appeared=routed=buffed=0;
         BYTE msg[4+12*2]={0xC1,sizeof(msg),0x13,2};
         for(int i=0;i<2;++i){
@@ -85,7 +90,8 @@ int main(){
             Require(c.TargetX==100+i&&c.TargetY==110+i,"TargetX/Y = casilla actual");
             Require(c.Object.Angle[2]==float((3+i)-1)*45.0f,"facing");
             Require(c.Movement==((!cf&&routeOk)?1:0),"Movement sólo con ruta");
-            Require(c.Object.Alpha==1.0f&&c.MoveSpeed==10&&c.Object.Visible==0,"no pisa CreateCharacterPointer");
+            Require(c.Object.Alpha==(far&&!cf?0.0f:1.0f)&&c.MoveSpeed==10&&c.Object.Visible==0,"no pisa CreateCharacterPointer");
+            Require(!(far&&!cf)||c.Object.AlphaTarget==1.0f,"el que llega de lejos no termina de aparecer");
             ++cases;
         }
         if(!c2){Require(lastRoute[0]==101&&lastRoute[1]==111&&lastRoute[2]==121&&lastRoute[3]==131,"ruta de (x,y) a (tx,ty)");

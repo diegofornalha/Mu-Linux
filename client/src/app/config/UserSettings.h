@@ -173,6 +173,12 @@ public:
     // conservadoras (la luz del 0.97k sigue mandando), 2 contrastadas.
     int GetDynamicLights() const { return m_DynamicLights; }
     void SetDynamicLights(int level);
+    // DESVIACION: claridad del mapa ([Window] Brightness), en caliente: 0 como el
+    // 0.97k; desde 1 los lados que no miran al sol se ven (render/BodyShading.h) y,
+    // con WebGPU, la sombra plana es translúcida y lo oscuro se aclara.
+    int GetBrightness() const { return m_Brightness; }
+    float BrightnessGain() const { static const float gain[4] = { 1.0f, 1.6f, 2.1f, 2.8f }; return gain[m_Brightness]; }
+    void SetBrightness(int level);
     // [Window] Bloom: 0 apagado, 1 suave, 2 fuerte.
     int GetBloom() const { return m_Bloom; }
     float BloomAmount() const { static const float amount[3] = { 0.0f, 0.35f, 0.65f }; return amount[m_Bloom]; }
@@ -216,10 +222,10 @@ public:
     bool GetWorldWater() const { return m_WorldWater; }
     void SetWorldWater(bool enabled);
     // DESVIACION: distancia de dibujado ([Window] DrawDistance): cuando se ve el
-    // horizonte (Camera3D.h) multiplica el alcance, y con él el terreno que se
-    // dibuja; con la cámara de siempre no se aplica.
+    // horizonte (Camera3D.h) multiplica el alcance: hasta dónde llegan el terreno y
+    // los objetos del mapa.  Con la cámara de siempre no se aplica.
     int GetDrawDistance() const { return m_DrawDistance; }
-    float DrawDistanceScale() const { static const float scale[4] = { 1.0f, 1.5f, 2.0f, 3.0f }; return scale[m_DrawDistance]; }
+    float DrawDistanceScale() const { static const float scale[4] = { 1.0f, 1.3f, 1.6f, 2.0f }; return scale[m_DrawDistance]; }
     void SetDrawDistance(int level);
     // true si alguna opción guardada se aplica recién al reiniciar.
     bool RestartPending() const;
@@ -288,6 +294,7 @@ private:
     bool m_HDTextures = false, m_StartupHDTextures = false;
     int m_Shadows = 0;
     int m_DynamicLights = 1;
+    int m_Brightness = 1;
     int m_Bloom = 1;
     bool m_Sky = true;
     bool m_MountAsPet = true;

@@ -61,7 +61,7 @@ int main(){
  if(sizeof(void*)==8)Require(CharactersClient>0xffffffffull&&Models>0xffffffffull&&reinterpret_cast<uintptr_t>(descriptors)>0xffffffffull&&reinterpret_cast<uintptr_t>(actions)>0xffffffffull&&reinterpret_cast<uintptr_t>(keys)>0xffffffffull&&reinterpret_cast<uintptr_t>(vertices)>0xffffffffull&&reinterpret_cast<uintptr_t>(normals)>0xffffffffull);
  for(unsigned trial=0;trial<32;++trial){
   ObjectPose_EndBatch();std::memset(characters,0,sizeof(characters));std::memset(models,0,sizeof(models));std::memset(descriptors,0,sizeof(descriptors));std::memset(actions,0,sizeof(actions));std::memset(meshes,0,sizeof(meshes));
-  SceneFlag=5;EditFlag=0;DAT_005597c4=int(trial%2);TransformWorkers::available=2;TransformWorkers::reverse=trial%2;
+  SceneFlag=5;EditFlag=0;DAT_005597c4=int(trial%2);BodyShading::world=trial%4>=2;TransformWorkers::available=2;TransformWorkers::reverse=trial%2;
   for(unsigned m=0;m<2;++m){
    models[m].NumBones=3;models[m].NumActions=2;models[m].NumMeshs=1;models[m].Bones=reinterpret_cast<BYTE*>(descriptors[m]);models[m].Actions=reinterpret_cast<BYTE*>(actions[m]);models[m].Meshs=reinterpret_cast<BYTE*>(meshes+m);models[m].BoneHead=-1;models[m].ShadowAngle[2]=float(trial%3)*15;
    meshes[m].VertexCount=4096;meshes[m].NormalCount=4;meshes[m].Vertices=reinterpret_cast<BYTE*>(vertices[m]);meshes[m].Normals=normals[m];
@@ -92,7 +92,7 @@ int main(){
   if(!active)continue;
   for(unsigned slot=0;slot<4;++slot){auto output=Consume(slot,true);auto& o=characters[slot].Object;auto& m=models[o.Type];auto& mesh=meshes[o.Type];m.LightEnable=o.LightEnable;
    if(!prepared[slot].geometry){float dummy[3]{};Require(!ObjectPose_RestoreGeometry(&m,output.data(),1,1,dummy,dummy,dummy,dummy,dummy));++missChecks;continue;}
-   float direction[3]={0,0,0},coefficients[3]={0.8f,0.4f,0.2f};if(m.LightEnable){float in[3]={0,-1.5f,0},rot[12];if(DAT_005597c4){in[0]=1.3f;in[1]=0;in[2]=2;}Matrix_BuildFromEuler(m.ShadowAngle,rot);Vector_InverseRotate(in,rot,direction);}
+   float direction[3]={0,0,0},coefficients[3];std::memcpy(coefficients,BodyShading::Coefficients(),12);if(m.LightEnable){float in[3]={0,-1.5f,0},rot[12];if(DAT_005597c4){in[0]=1.3f;in[1]=0;in[2]=2;}Matrix_BuildFromEuler(m.ShadowAngle,rot);Vector_InverseRotate(in,rot,direction);}
    std::vector<float> pos(45000,91),norm(45000,92),light(15000,93),expectedPos=pos,expectedNorm=norm,expectedLight=light;
    TransformMath::Mesh source{reinterpret_cast<const BYTE*>(vertices[o.Type]),reinterpret_cast<const BYTE*>(normals[o.Type]),expectedPos.data(),expectedNorm.data(),expectedLight.data(),4096,4};TransformMath::Batch reference{&source,1,output.data(),1,m.BodyScale,{m.BodyOrigin[0],m.BodyOrigin[1],m.BodyOrigin[2]},{direction[0],direction[1],direction[2]},{coefficients[0],coefficients[1],coefficients[2]},1.f==1.0f,true,m.LightEnable!=0};TransformMath::Run(&reference,0,4100);
    Require(ObjectPose_RestoreGeometry(&m,output.data(),1,1,direction,coefficients,pos.data(),norm.data(),light.data()));Require(pos==expectedPos&&norm==expectedNorm&&light==expectedLight);Hash(pos.data(),pos.size()*sizeof(float));Hash(norm.data(),norm.size()*sizeof(float));Hash(light.data(),light.size()*sizeof(float));++geometryChecks;
@@ -113,6 +113,7 @@ def harness(revision=None):
  prefix=animation_harness();prefix=prefix[:re.search(r'(?:static )?void AnimateWithScratch\(',prefix).start()]
  prefix+='\nusing vec34_t=float[3][4];\n'+object_types()+'\n#pragma pack(push,1)\n'+record(read_source('src/game/physics/ClothTypes.h'),'ClothModelMesh')+'\n#pragma pack(pop)\nstatic_assert(sizeof(ClothModelMesh)==(sizeof(void*)==4?40:60));\n'
  prefix+='\n#include "'+(ROOT/'src/render/TransformMath.h').as_posix()+'"\n'
+ prefix+='#include "'+(ROOT/'src/render/BodyShading.h').as_posix()+'"\n'
  source=read_source('src/game/entity/ObjectPose.cpp',revision);source=re.sub(r'^#include[^\n]*\n','',source,flags=re.M)
  existing=set(re.findall(r'\bfloat\s+(\w+)\s*=',prefix,re.M));names=set(re.findall(r'\b_DAT_[0-9a-f]+\b',source));globals=read_source('src/globals.cpp')
  constants='\n'.join(optional_definition(re.search(r'^float\s+'+n+r'\s*=\s*[^;]+;',globals,re.M))for n in sorted(names-existing))

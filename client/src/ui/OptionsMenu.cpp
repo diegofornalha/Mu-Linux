@@ -728,7 +728,7 @@ void COptionsMenu::RenderGraphics()
     Platform::TextFormatSecure(text, gClientText.Get(ClientTextId::Shadows), shadowNames[shadows]);
     RenderSelector((float)RowY(row++), text, shadows > 0, shadows < 2);
     // DESVIACION: distancia de dibujado.
-    static const char* const distanceNames[4] = { "Normal", "x1.5", "x2", "x3" };
+    static const char* const distanceNames[4] = { "Normal", "x1.3", "x1.6", "x2" };
     const int distance = gUserSettings.GetDrawDistance();
     Platform::TextFormatSecure(text, gClientText.Get(ClientTextId::DrawDistance), distanceNames[distance]);
     RenderSelector((float)RowY(row++), text, distance > 0, distance < 3);
@@ -844,6 +844,10 @@ void COptionsMenu::RenderLighting()
     int row = 0;
     char text[96];
     RenderButton((float)RowY(row++), gClientText.Get(ClientTextId::OptionsLighting), true);
+    const char* const brightnessNames[4] = { gClientText.Get(ClientTextId::BrightnessOriginal), "1", "2", "3" };
+    const int brightness = gUserSettings.GetBrightness();
+    Platform::TextFormatSecure(text, gClientText.Get(ClientTextId::Brightness), brightnessNames[brightness]);
+    RenderSelector((float)RowY(row++), text, brightness > 0, brightness < 3);
     const char* const lightNames[3] = { "Off", gClientText.Get(ClientTextId::LightsConservative),
                                         gClientText.Get(ClientTextId::LightsContrast) };
     const int lights = gUserSettings.GetDynamicLights();
@@ -866,6 +870,12 @@ bool COptionsMenu::UpdateLighting()
 {
     int row = 1;
     bool clicked;
+    const int brightness = gUserSettings.GetBrightness();
+    const int brightnessStep = UpdateSelector(RowY(row++), brightness > 0, brightness < 3);
+    if (brightnessStep != INT_MIN) {
+        if (brightnessStep) gUserSettings.SetBrightness(brightness + (brightnessStep > 0 ? 1 : -1));
+        return true;
+    }
     const int lights = gUserSettings.GetDynamicLights();
     const int lightStep = UpdateSelector(RowY(row++), lights > 0, lights < 2);
     if (lightStep != INT_MIN) {

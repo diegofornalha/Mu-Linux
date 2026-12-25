@@ -32,6 +32,7 @@
 #include "stdafx.h"
 #include "app/config/UserSettings.h"
 #include "render/FirstPerson.h"
+#include "render/Camera.h"
 #include "globals.h"
 #include "functions.h"
 
@@ -281,7 +282,7 @@ void RenderParticles(void)
 
             // DESVIACION: en primera persona, un brillo grande se apaga al llegar a los
             // ojos.  Las de textura con alfa son figuras, no luz.
-            float *light = pt.Light;
+            float *light = Camera_Hazed(pt.Light, pt.Position);
             if (((char *)&DAT_083a7cc8)[iVar2] == '\x03')
                 light = FirstPerson::DimGlow(light, pt.Position, fVar13 > fVar14 ? fVar13 : fVar14);
             RenderSprite_0(uVar3,

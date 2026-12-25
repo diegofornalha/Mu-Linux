@@ -510,9 +510,10 @@ El backend activo y la placa quedan en `debug.log` al arrancar (por ejemplo
 
 ### Opciones gráficas
 
-Todas son desviaciones respecto del original y arrancan apagadas: con los
-valores por defecto se ve como el 0.97k. Se cambian desde el mismo submenú, **Opciones
-→ Pantalla → Avanzado → Gráficos**, y se guardan en `[Window]`.
+Todas son desviaciones respecto del original y, salvo `Brightness`, arrancan
+apagadas: con ella en `0` y las demás por defecto se ve como el 0.97k. Se cambian desde
+el mismo submenú, **Opciones → Pantalla → Avanzado → Gráficos** (`Brightness`, en
+**Iluminación**), y se guardan en `[Window]`.
 
 | Clave | Valores | Qué hace |
 |---|---|---|
@@ -520,7 +521,8 @@ valores por defecto se ve como el 0.97k. Se cambian desde el mismo submenú, **O
 | `Sharpness` | `0` a `3` | Realce de bordes sobre la imagen 3D; `3` es el máximo de AMD CAS. |
 | `Antialiasing` | `0` apagado, `1` FXAA, `2` MSAA 4x, `3` MSAA 4x + FXAA | MSAA se aplica al reiniciar. |
 | `Shadows` | `0` sombra plana del original, `1` suaves, `2` fuertes | Sombras proyectadas con mapa de sombras. |
-| `DrawDistance` | `0` a `3` (×1, ×1,5, ×2, ×3) | Alcance de dibujado cuando se ve el horizonte. Lejos sólo se dibuja el terreno. |
+| `DrawDistance` | `0` a `3` (×1, ×1,3, ×1,6, ×2) | Alcance de dibujado cuando se ve el horizonte: normal, la niebla se cierra 42 casillas más allá del héroe. |
+| `Brightness` | `0` original, `1` clara, `2` más clara, `3` muy clara | Aclara lo oscuro del mapa (personajes, objetos y suelo) sin quemar lo claro. |
 | `HDTextures` | `0` / `1` | Usa las versiones `-hd` que estén al lado de los archivos (ver [Pack HD](#pack-hd)). El repo trae un pack de texturas ×2; se aplica al reiniciar. |
 
 Las **vistas** (tecla **Z** o rueda del mouse) acercan y alejan la cámara, y las

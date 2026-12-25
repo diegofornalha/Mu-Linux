@@ -33,6 +33,8 @@ constexpr IntOption kAntialiasing{ "Window", "Antialiasing", 0, 3, 0 };
 constexpr IntOption kHDTextures{ "Window", "HDTextures", 0, 1, 0 };
 constexpr IntOption kShadows{ "Window", "Shadows", 0, 2, 0 };
 constexpr IntOption kDynamicLights{ "Window", "DynamicLights", 0, 2, 1 };
+// Claridad del mapa: 0 como el 0.97k, 1 a 3 cada vez más claro.
+constexpr IntOption kBrightness{ "Window", "Brightness", 0, 3, 1 };
 constexpr IntOption kBloom{ "Window", "Bloom", 0, 2, 1 };
 constexpr IntOption kSky{ "Window", "Sky", 0, 1, 1 };
 constexpr IntOption kUnderwater{ "Window", "Underwater", 0, 2, 2 };

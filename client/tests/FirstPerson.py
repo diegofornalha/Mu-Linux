@@ -97,7 +97,7 @@ int EnterAndLeave()
         const float eye = s_hero.Helper.Type ? 200.0f : 150.0f;
         Require(std::fabs(CameraPosition[0] - s_hero.Object.Position[0]) < 0.01f && std::fabs(CameraPosition[1] - s_hero.Object.Position[1]) < 0.01f
              && std::fabs(CameraPosition[2] - s_hero.Object.Position[2] - eye) < 0.01f, "no está en los ojos");
-        Require(CameraFOV == 60.0f && CameraViewFar == 4500.0f && DrawDistance::range > 2500.0f, "lente o alcance");
+        Require(CameraFOV == 60.0f && CameraViewFar == CameraView::HorizonRange(0.0f) * 1.5f && DrawDistance::range > 3000.0f, "lente o alcance");
         // Mira hacia donde miraba el héroe, y caminar "hacia arriba" va para ahí.
         const WalkDirection::Step ahead = WalkDirection::Neighbor(facing);
         float forward[3];

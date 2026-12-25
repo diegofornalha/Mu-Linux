@@ -98,11 +98,9 @@ inline float Horizon(float zoom, float down)
     return seen < 0.0f ? 0.0f : seen > 1.0f ? 1.0f : seen;
 }
 
-// Alcance con el horizonte a la vista: el héroe queda sin niebla, y lo que está a más
-// de 15 casillas de él (los monstruos que manda el server aparecen ahí de golpe), tapado.
-inline float HorizonRange(float zoom)
-{
-    const float range = (1335.2f * zoom + 1500.0f) / 0.85f;
-    return range < 3000.0f ? 3000.0f : range;
-}
+// Alcance con el horizonte a la vista: la niebla se cierra (al 85 %, Camera_FogEnd) 42
+// casillas más allá del héroe, y hasta la mitad no hay (Camera_FogStart): 16 casillas en la
+// vista de lejos, 21 en la de cerca.  Desde los ojos, zoom 0.
+constexpr float SeenBeyond = 4200.0f;
+inline float HorizonRange(float zoom) { return (1335.2f * zoom + SeenBeyond) / 0.85f; }
 }

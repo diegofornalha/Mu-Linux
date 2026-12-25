@@ -60,6 +60,9 @@ enum class ClientTextId {
     Underwater,
     UnderwaterNoWobble,
     WorldWater,
+    // Claridad del mapa (opciones de iluminación).
+    Brightness,
+    BrightnessOriginal,
     // El server pide abrir el juego desde el launcher y no se lo encontró.
     LauncherRequired,
     // El GameServer exige MU-Guard y el login no trajo un ticket válido (0xE0).
