@@ -1818,9 +1818,9 @@ fn fbm(p0: vec2f) -> f32 {
     let w = a.inverseViewProj * vec4f(ndc, 1.0, 1.0);
     let dir = normalize(w.xyz / w.w - a.camera.xyz);
     let up = dir.z;   // z para arriba en el mundo del 0.97k
+    // Bajo el horizonte queda el color de la niebla, en el que termina el terreno: con la
+    // cámara a media altura el alcance se acaba mucho antes, y otro color deja una franja.
     var sky = mix(a.sky0.rgb, a.sky1.rgb, smoothstep(-0.05, 0.55, up));
-    // Bajo el horizonte (el borde del mapa): más oscuro, hacia el horizonte.
-    sky = mix(sky, a.sky0.rgb * 0.6, smoothstep(0.0, -0.4, up));
     let sunDir = normalize(a.sun.xyz);
     let s = max(dot(dir, sunDir), 0.0);
     let clouds = a.sky1.w;

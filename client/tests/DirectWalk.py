@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Caminar sosteniendo una dirección, con el andador del cliente y la regla del server.
 
-Compila DirectWalk.cpp entero junto al MovePath de producción y a una copia de lo
-que hace el GameServer con el 0x10 (CGMoveRecv, MoveCheckPath, ObjectMoveProc y el
-presupuesto de movimiento). Un jugador aprieta y suelta direcciones al azar, con
-cuadros y red irregulares: el server no puede rechazar un tramo, el héroe no puede
-pisar una pared, tiene que parar enseguida al soltar y los dos tienen que terminar
-en la misma casilla. No prueba la animación ni el resto de Player_ProcessInput.
+Compila DirectWalk.cpp entero junto al MovePath de producción, a la cola de los 0x10
+(MovePacer.h) y a una copia de lo que hace el GameServer con ellos (CGMoveRecv,
+MoveCheckPath, ObjectMoveProc y el presupuesto de movimiento). Un jugador aprieta y
+suelta direcciones al azar, con clicks, golpes y tirones en el medio, y cuadros y red
+irregulares: el server no puede perder ni rechazar un tramo, el héroe no puede pisar una
+pared, tiene que parar enseguida al soltar y los dos tienen que terminar en la misma
+casilla. No prueba la animación ni el resto de Player_ProcessInput.
 """
 import argparse
 from pathlib import Path
@@ -119,6 +120,31 @@ struct Server {
 std::deque<Packet> wire;
 std::vector<double> turns;
 int sent;
+// CNetwork: los 0x10 pasan por CMovePacer, que acá sólo ve su número.
+namespace DirectWalk { DWORD MoveGap(); }
+std::vector<Packet> packets;
+struct {
+    CMovePacer moves;
+    void Leave(const char* raw) {
+        int number; std::memcpy(&number, raw + 3, sizeof(number));
+        Packet& p = packets[number];
+        p.at = std::max(realTime + Delay(), wire.empty() ? 0.0 : wire.back().at);
+        wire.push_back(p);
+    }
+    void SendRaw(const Packet& p) {
+        char raw[8] = { (char)0xC1, 8, 0x10 };
+        const int number = (int)packets.size(); std::memcpy(raw + 3, &number, sizeof(number));
+        packets.push_back(p);
+        Require(CMovePacer::IsMove(raw, sizeof(raw)), "no reconoce un 0x10");
+        if (moves.Pass(raw, sizeof(raw), (DWORD)realTime, DirectWalk::MoveGap())) Leave(raw);
+    }
+    bool MoveReady() const { return moves.Ready((DWORD)realTime, DirectWalk::MoveGap()); }
+    void TickMove() {
+        char raw[CMovePacer::Largest];
+        if (moves.Due(raw, (DWORD)realTime, DirectWalk::MoveGap()) > 0) Leave(raw);
+    }
+    void SendC1(const BYTE* packet, int size) { Require(size == 5 && packet[2] == 0x18, "0x18"); turns.push_back(realTime); }
+} gNetwork;
 bool clicking, lastIsClick;   // de quién es el último camino mandado
 double lastClick;
 int Direction(int dx, int dy) {
@@ -137,13 +163,11 @@ void Combat_SendMovePathPacket(CHARACTER* c, OBJECT*) {
         Require(c->PathX[i] != c->PathX[i - 1] || c->PathY[i] != c->PathY[i - 1], "un paso en el lugar");
         p.steps[i] = Direction(c->PathX[i] - c->PathX[i - 1], c->PathY[i] - c->PathY[i - 1]);
     }
-    p.at = std::max(realTime + Delay(), wire.empty() ? 0.0 : wire.back().at);
-    wire.push_back(p);
+    gNetwork.SendRaw(p);
     c->Movement = 1;
     lastIsClick = clicking;
     ++sent;
 }
-struct { void SendC1(const BYTE* packet, int size) { Require(size == 5 && packet[2] == 0x18, "0x18"); turns.push_back(realTime); } } gNetwork;
 '''
 
 MAIN = r'''
@@ -159,6 +183,21 @@ void Fail(const char* what) {
 
 int TileX() { return (int)(hero->Object.Position[0] * 0.01f); }
 int TileY() { return (int)(hero->Object.Position[1] * 0.01f); }
+
+// MoveCharactersClient: después de cada paso marca con el bit 2 la casilla de cada
+// personaje, también la del héroe.
+struct Monster { int x, y; double next; };
+std::vector<Monster> monsters;
+std::vector<int> marks;
+bool marking = true;
+void Occupy() {
+    for (int tile : marks) TerrainWall[tile] &= ~2;
+    marks.clear();
+    if (!marking) return;
+    marks.push_back(hero->PositionY * 256 + hero->PositionX);
+    for (const Monster& monster : monsters) marks.push_back(monster.y * 256 + monster.x);
+    for (int tile : marks) TerrainWall[tile] |= 2;
+}
 
 // El andador de Player_ProcessInput.
 void Walker() {
@@ -181,13 +220,16 @@ void Start(int x, int y, unsigned newSeed) {
     hero->Object.Position[0] = (x + 0.5f) * 100.0f; hero->Object.Position[1] = (y + 0.5f) * 100.0f;
     hero->Object.Alpha = 1.0f; hero->Object.CurrentAction = 1;
     server = Server{}; server.x = x; server.y = y; server.budgetTime = realTime;
-    wire.clear(); back.clear(); turns.clear(); sent = 0; seed = newSeed;
+    wire.clear(); back.clear(); turns.clear(); packets.clear(); gNetwork.moves = CMovePacer{}; sent = 0; seed = newSeed;
     MouseUpdateTime = MouseUpdateTimeMax = 0;
     ++currentMap;   // empieza de cero
+    monsters.clear();
+    Occupy();
 }
 
 double frameAcc, serverAcc;
-int minFrame, maxFrame;
+int minFrame, maxFrame, steps;
+double stall;   // el próximo cuadro se cuelga este rato
 float keyX, keyY;
 bool keyPressed;
 float spin;   // grados que gira la vista en cada paso
@@ -210,11 +252,15 @@ void Checks() {
     Require(turns.size() <= 6, "demasiados giros (0x18) en 2 s");
 }
 
-// Avanza hasta que la lógica del juego da un paso de 40 ms.
+// Avanza hasta que la lógica del juego da un paso de 40 ms.  Después de un tirón recupera
+// hasta un segundo, de a cinco pasos por cuadro (Game_MainLoop).
 void Tick() {
-    while (frameAcc < 40.0) {
-        const double frame = minFrame + Random(maxFrame - minFrame + 1);
-        frameAcc += frame;
+    while (frameAcc < 40.0 || steps == 5) {
+        steps = 0;
+        gNetwork.TickMove();
+        const double frame = std::max(stall, (double)(minFrame + Random(maxFrame - minFrame + 1)));
+        stall = 0;
+        frameAcc = std::min(frameAcc + frame, 1000.0);
         for (double left = frame; left > 0; ) {
             const double step = std::min(left, 4.0);
             left -= step; realTime += step; serverAcc += step;
@@ -228,12 +274,21 @@ void Tick() {
         }
     }
     frameAcc -= 40.0;
+    ++steps;
     if (spin != 0.0f) CameraAngle[2] = std::remainder(CameraAngle[2] + spin, 360.0f);
     Walker();
     DirectWalk::Tick(reinterpret_cast<unsigned char*>(hero), keyX, keyY, keyPressed);
     keyPressed = false;
     ++MouseUpdateTime;
     Checks();
+    for (Monster& monster : monsters) {
+        if (realTime < monster.next) continue;
+        monster.next = realTime + 400 + Random(2000);
+        const Step d = Neighbors[Random(8)];
+        if (TerrainWall[(monster.y + d.y) * 256 + monster.x + d.x] & (2 | 4 | 8)) continue;
+        monster.x += d.x; monster.y += d.y;
+    }
+    Occupy();
 }
 
 void Hold(float x, float y) { keyPressed = keyPressed || (x != 0 || y != 0); keyX = x; keyY = y; }
@@ -389,6 +444,86 @@ void LookAround() {
     std::printf("DirectWalk: girando la vista sin parar el saldo no baja de %.0f ms\n", lowest);
 }
 
+// La marca de su propia casilla no le cambia nada: cada tramo es el de un mapa vacío, y
+// va por la recta.
+void OwnMark() {
+    scene = "la casilla propia marcada";
+    std::memset(TerrainWall, 0, sizeof(TerrainWall));
+    minFrame = 8; maxFrame = 24; latency = 40; jitter = 0;
+    int checked = 0;
+    for (int round = 0; round < 120; ++round) {
+        speed = round % 2 ? 15.0f : 16.0f;
+        CameraAngle[2] = (float)(round * 53 % 360 - 180);
+        Start(128, 128, 31 + round);
+        for (int part = 0; part < 12; ++part) {
+            const auto& key = Keys[Random(8)];
+            spin = Random(2) ? (Random(120) - 60) * 0.1f : 0.0f;
+            if (Random(5) == 0) Hold(0, 0); else Hold(key[0], key[1]);
+            for (int i = 3 + Random(25); i > 0; --i) {
+                const int before = sent;
+                Tick();
+                if (sent == before || !s_walk.active || s_walk.phase != s_walk.Walking) continue;
+                BYTE x[1 + Length], y[1 + Length];
+                float side[1 + Length];
+                Require(Route(s_walk.x[0], s_walk.y[0], s_walk.facing, s_walk.side[0], [](int, int) { return true; }, x, y, side) == s_walk.count
+                     && std::memcmp(x, s_walk.x, s_walk.count) == 0 && std::memcmp(y, s_walk.y, s_walk.count) == 0, "esquiva su propia casilla");
+                if (s_credit.left <= LineCreditMs) continue;
+                ++checked;
+                for (int n = 0; n < s_walk.count; ++n)
+                    Require(std::fabs(std::hypot(s_walk.offX[n], s_walk.offY[n]) - std::fabs(side[n]) * 100.0f) < 1.5f, "deja la recta por su propia casilla");
+            }
+        }
+        spin = 0.0f;
+        ReleaseAndCheck(true);
+    }
+    Require(checked > 1000, "casi no hubo tramos por la recta");
+    CameraAngle[2] = -45.0f;
+}
+
+// Entre monstruos parados: los rodea sin entrar en su casilla y sin quedarse, y al lado
+// de uno que no está en el camino sigue por la recta.
+void Crowd() {
+    scene = "entre monstruos";
+    std::memset(TerrainWall, 0, sizeof(TerrainWall));
+    speed = 15.0f; minFrame = 8; maxFrame = 24; latency = 40; jitter = 0;
+    for (int round = 0; round < 72; ++round) {
+        CameraAngle[2] = (float)(round * 5 - 180);
+        Start(128, 128, 37 + round);
+        const float a = CameraAngle[2] * 0.017453292f;
+        for (int i = 0; i < 60; ++i) {
+            const Monster monster{ 128 + Random(41) - 20, 128 + Random(41) - 20, 1e18 };
+            if (std::abs(monster.x - 128) > 1 || std::abs(monster.y - 128) > 1) monsters.push_back(monster);
+        }
+        Occupy();
+        Hold(0, -1);
+        for (int i = 0; i < 120; ++i) {
+            Tick();
+            for (const Monster& monster : monsters)
+                Require(hero->PositionX != monster.x || hero->PositionY != monster.y, "entra en la casilla de un monstruo");
+        }
+        const float dx = hero->Object.Position[0] - 12850.0f, dy = hero->Object.Position[1] - 12850.0f;
+        Require(dx * std::sin(a) + dy * std::cos(a) > 0.7f * speed * 119, "se queda entre los monstruos");
+        ReleaseAndCheck(true);
+
+        // Dos filas, a los costados de la recta: pasa por el medio sin torcerse.
+        Start(128, 128, 41);
+        for (int i = 0; i < 40; ++i)
+            for (float side : { -1.5f, 1.5f }) {
+                const float x = 128.5f + i * std::sin(a) + side * std::cos(a), y = 128.5f + i * std::cos(a) - side * std::sin(a);
+                monsters.push_back({ (int)x, (int)y, 1e18 });
+            }
+        Occupy();
+        Hold(0, -1);
+        for (int i = 0; i < 120; ++i) {
+            Tick();
+            Require(std::fabs((hero->Object.Position[0] - 12850.0f) * std::cos(a) - (hero->Object.Position[1] - 12850.0f) * std::sin(a)) < 8.0f,
+                    "se tuerce al lado de un monstruo");
+        }
+        ReleaseAndCheck(true);
+    }
+    CameraAngle[2] = -45.0f;
+}
+
 // Un toque corto es un paso de una casilla, siempre.
 void Taps() {
     scene = "toques cortos";
@@ -482,6 +617,13 @@ void Play(int round, bool bursty) {
     latency = 10 + Random(150);
     jitter = bursty ? 120 : 0;
     Start(x, y, s ^ 0x55AA);
+    if (round % 3 == 0) {
+        for (int i = Random(120); i > 0; --i) {
+            const int mx = 128 + Random(41) - 20, my = 128 + Random(41) - 20;
+            if (!(TerrainWall[my * 256 + mx] & (4 | 8))) monsters.push_back({ mx, my, realTime + Random(2000) });
+        }
+        Occupy();
+    }
     for (int part = 0; part < 60; ++part) {
         const int kind = Random(10);
         if (kind == 0 && realTime - lastClick > 150 && MouseUpdateTime >= MouseUpdateTimeMax && !DirectWalk::JustSent() && (hero->Movement == 0 || (hero->PathCurrent < hero->PathNum - 1))) {
@@ -526,11 +668,75 @@ void Play(int round, bool bursty) {
     if (!bursty) Require(server.dropped == 0, "tramos a menos de 100 ms");
 }
 
+// Golpes y tirones: el golpe avisa la casilla del héroe con un 0x10 sin pasos (Action), y
+// apenas termina se camina de nuevo.  Con el juego recuperando un tirón todo eso pasa en
+// unos pocos ms.
+int hits;
+void Fight(int round) {
+    scene = "golpes y tirones";
+    static const float speeds[] = { 12.0f, 15.0f, 16.0f };
+    speed = speeds[round % 3];
+    std::memset(TerrainWall, 0, sizeof(TerrainWall));
+    minFrame = 7; maxFrame = round % 2 ? 20 : 45; latency = 10 + round % 150; jitter = 0;
+    CameraAngle[2] = (float)(round * 31 % 360 - 180);
+    Start(128, 128, 0x5A5A + round * 7919);
+    for (int part = 0; part < 60; ++part) {
+        if (Random(12) == 0) stall = 200 + Random(1300);   // cada 13 s, más o menos
+        const auto& key = Keys[Random(8)];
+        Hold(key[0], key[1]);
+        for (int i = 1 + Random(30); i > 0; --i) Tick();
+        Hold(0, 0);
+        if (Random(2)) { while (hero->Movement != 0) Tick(); } else for (int i = Random(4); i > 0; --i) Tick();
+        for (int blows = Random(4); blows > 0 && hero->Movement == 0; --blows) {
+            Packet p{};
+            p.x = hero->PositionX = TileX(); p.y = hero->PositionY = TileY(); p.count = 1;
+            gNetwork.SendRaw(p);
+            ++hits;
+            hero->Object.CurrentAction = 0x26;
+            for (int i = 2 + Random(12); i > 0; --i) Tick();
+            hero->Object.CurrentAction = 1;
+        }
+        if (hero->PositionX < 40 || hero->PositionX > 215 || hero->PositionY < 40 || hero->PositionY > 215) break;
+    }
+    ReleaseAndCheck(true);
+    Require(server.dropped == 0, "tramos a menos de 100 ms");
+}
+
+// La cola de los 0x10: qué reconoce, cuál queda esperando y cuándo sale, también cuando el
+// reloj da la vuelta.
+void Queue() {
+    scene = "la cola de los 0x10";
+    const auto packet = [](int first, int size, int code, char mark) {
+        std::vector<char> raw(size < 4 ? 4 : size, mark);
+        raw[0] = (char)first; raw[1] = (char)size; raw[2] = (char)code;
+        return raw;
+    };
+    for (int size : { 6, 9, 13 }) Require(CMovePacer::IsMove(packet(0xC1, size, 0x10, 7).data(), size), "no reconoce un 0x10");
+    Require(!CMovePacer::IsMove(packet(0xC1, 5, 0x18, 7).data(), 5) && !CMovePacer::IsMove(packet(0xC1, 7, 0x15, 7).data(), 7)
+         && !CMovePacer::IsMove(packet(0xC3, 9, 0x10, 7).data(), 9) && !CMovePacer::IsMove(packet(0xC1, 40, 0x10, 7).data(), 40), "frena otro paquete");
+    for (DWORD start : { 5000u, 0xFFFFFF80u }) {
+        CMovePacer moves;
+        char out[CMovePacer::Largest];
+        Require(moves.Pass(packet(0xC1, 9, 0x10, 1).data(), 9, start, 140), "el primero espera");
+        Require(!moves.Ready(start + 139, 140) && moves.Due(out, start + 139, 140) == 0, "no hay ninguno esperando");
+        Require(!moves.Pass(packet(0xC1, 13, 0x10, 2).data(), 13, start + 20, 140) && !moves.Pass(packet(0xC1, 6, 0x10, 3).data(), 6, start + 60, 140), "salen juntos");
+        Require(moves.Due(out, start + 139, 140) == 0, "sale antes de tiempo");
+        Require(moves.Due(out, start + 140, 140) == 6 && out[1] == 6 && out[3] == 3, "vale el último");
+        Require(moves.Due(out, start + 400, 140) == 0 && moves.Ready(start + 280, 140), "sale dos veces");
+        Require(moves.Pass(packet(0xC1, 6, 0x10, 4).data(), 6, start + 400, 140) && !moves.Pass(packet(0xC1, 6, 0x10, 5).data(), 6, start + 410, 140), "salen juntos");
+        moves.Forget();
+        Require(moves.Due(out, start + 900, 140) == 0, "sale uno olvidado");
+    }
+}
+
 int main() {
+    Queue();
     Straight();
     AnyAngle();
     Centers();
     LookAround();
+    OwnMark();
+    Crowd();
     Taps();
     Turns();
     Slower();
@@ -542,13 +748,18 @@ int main() {
         farthest = std::max(farthest, server.farthest);
         lowest = std::min(lowest, server.lowest);
     }
+    for (int round = 0; round < ROUNDS; ++round) {
+        Fight(round);
+        farthest = std::max(farthest, server.farthest);
+        lowest = std::min(lowest, server.lowest);
+    }
     const double minutes = realTime / 60000;
     for (int round = 0; round < ROUNDS / 4; ++round) {
         Play(round, true);
         received += server.received; dropped += server.dropped;
     }
-    std::printf("DirectWalk: %.0f minutos al azar sin rechazos (inicio a %d casillas o menos, saldo mínimo %.0f ms); "
-                "con red irregular se pierden %ld de %ld tramos, también sin rechazos\n", minutes, farthest, lowest, dropped, received);
+    std::printf("DirectWalk: %.0f minutos al azar, con %d golpes, sin rechazos (inicio a %d casillas o menos, saldo mínimo %.0f ms); "
+                "con red irregular se pierden %ld de %ld tramos, también sin rechazos\n", minutes, hits, farthest, lowest, dropped, received);
 }
 '''
 
@@ -567,7 +778,7 @@ def main():
     angles = read_source("src/scenes/Scene_CharSelect_Nav.cpp")
     path = read_source("src/game/path/Path_Legacy.cpp")
     source = "\n".join([
-        code("src/game/core/WalkDirection.h"), FIXTURE, code("src/game/core/DirectWalk.h"),
+        code("src/game/core/WalkDirection.h"), code("src/net/MovePacer.h"), FIXTURE, code("src/game/core/DirectWalk.h"),
         function(angles, "CreateAngle"), function(angles, "TurnAngle2"),
         function(path, "FarAngle"), function(path, "MovePath_IDA_0043EA20"),
         code("src/game/core/DirectWalk.cpp"),

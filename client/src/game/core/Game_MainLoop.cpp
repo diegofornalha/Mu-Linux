@@ -261,6 +261,7 @@ void __cdecl Game_MainLoop(HDC param_1)
 
     // ── PRE-RENDER SETUP ──────────────────────────────────────────────────────
     gReconnect.Tick();   // DESVIACION (DLL Reconnect.cpp, 0x00525995)
+    gNetwork.TickMove();   // DESVIACION: el movimiento que esperaba su turno (MovePacer.h)
     ItemServerInfo::Tick();   // DESVIACION 0.97.50: pedidos de valores de items
     Sound_Update3DPositions();
     {

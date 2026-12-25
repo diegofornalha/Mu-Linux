@@ -16,9 +16,13 @@ void Tick(unsigned char* hero, float x, float y, bool pressed);
 // Se está pidiendo una dirección: el click al piso y los skills esperan.
 bool Wanted();
 
-// Recién se mandó un tramo: otro 0x10 ahora se perdería (ver DirectWalk.cpp).  El
-// click al piso, el ataque y levantar un item esperan.  Con sólo mouse, nunca.
+// Recién se mandó un tramo: el click al piso, el ataque y levantar un item esperan.
+// Con sólo mouse, nunca.
 bool JustSent();
+
+// Cuánto tiene que pasar entre un 0x10 y el siguiente, en ms, para que al server le
+// lleguen separados aunque la red sea irregular (net/MovePacer.h).
+DWORD MoveGap();
 
 // Las casillas cruzan de un lado al otro la recta hacia donde se camina
 // (WalkDirection::Along).  El andador (MovePath) lleva al héroe por la recta y no de

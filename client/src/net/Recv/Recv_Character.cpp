@@ -1551,6 +1551,7 @@ void NetRecv_1C(BYTE* Msg, int Size, BYTE hdr, BYTE sub, bool bEncrypted)
     // IDA: lo primero es sub_4CD3B0 = devolver el item que se tenga
     // agarrado a su celda (en las dos ramas).
     Item_ReturnPickedItem();
+    gNetwork.ForgetMove();
 
     BYTE* hero = (BYTE*)(uintptr_t)Hero;
     const float worldX = ((float)gridX + 0.5f) * 100.0f;

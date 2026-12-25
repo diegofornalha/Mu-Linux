@@ -180,10 +180,11 @@ void __cdecl RenderTerrain(char EditFlag) {
 // 16x16 cerca del borde quedaban afuera (objetos que no aparecían).
 // DESVIACION: entrando o saliendo de la primera persona, el corte del frustum con
 // el plano del suelo queda más chico que lo que se ve (terreno con relieve) y los
-// costados quedaban sin tiles.  Acá el cuadro es el rectángulo que encierra la cámara y las cuatro esquinas
-// del frustum llevadas hasta donde dibuja la proyección (están al 90 % del
-// alcance, _DAT_005526e8, y la proyección llega al 140 %, _DAT_00552d34), más
-// 800 de margen. Cubre todo lo visible con cualquier inclinación.
+// costados quedaban sin tiles.  Acá el cuadro es el rectángulo que encierra la
+// cámara y las cuatro esquinas del frustum llevadas hasta donde dibuja la
+// proyección (están al 90 % del alcance, _DAT_005526e8, y la proyección llega al
+// 140 %, _DAT_00552d34), más 800 de margen. Cubre todo lo visible con cualquier
+// inclinación.
 // El rectángulo de tiles que se recorre tiene que abarcar el cuadro entero.  Mismo
 // redondeo a bloques de 4 y límites que Camera_SetupFrustum.
 static DWORD TileBound(float tile, int extra)

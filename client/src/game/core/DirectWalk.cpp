@@ -16,8 +16,7 @@ using WalkDirection::Step;
 namespace
 {
 // El server descarta en silencio un 0x10 que llega a menos de 100 ms del anterior
-// (CGMoveRecv, LastMoveTime), y el cliente seguiría un camino que el server no vio.
-// Con la red irregular la espera crece hasta MaxExtraMs (Unsteady).
+// (CGMoveRecv, LastMoveTime).  Con la red irregular la espera crece hasta MaxExtraMs.
 constexpr DWORD MinSendMs = 140, MaxExtraMs = 120;
 // Con más de 15 giros (0x18) en 2 s el server desconecta (HackPacketCheck.txt).
 constexpr DWORD MinTurnMs = 400;
@@ -60,7 +59,6 @@ constexpr float TileMs = 250.0f, MaxCreditMs = 2000.0f, LineCreditMs = 1500.0f;
 struct { float left = MaxCreditMs; DWORD since = 0; int x = 0, y = 0; } s_credit;
 
 DWORD s_lastSend = 0;            // último tramo
-DWORD s_lastOther = 0;           // último camino de otro
 DWORD s_lastTurn = 0;
 int   s_map = -1;
 bool  s_wanted = false;
@@ -71,12 +69,6 @@ unsigned s_order = 0;
 bool  s_orderFirst = false;
 
 DWORD Now() { return Platform::GetTimer().Ticks(); }
-bool Waited(DWORD since)
-{
-    const float extra = s_unsteady * 2.0f;
-    return Now() - since >= MinSendMs + (extra < MaxExtraMs ? (DWORD)extra : MaxExtraMs);
-}
-bool CanSend() { return Waited(s_lastSend) && Waited(s_lastOther); }
 // El último tramo o aviso sigue sin respuesta, y ya tendría que haber llegado.
 bool IsLost()
 {
@@ -103,8 +95,8 @@ void CountTiles(const CHARACTER* hero)
     s_credit.y = hero->PositionY;
 }
 
-// Mira el camino de otro que está en curso.  Uno nuevo es un paquete recién mandado:
-// también cuenta para la espera, y le dice al server dónde está el héroe.
+// Mira el camino de otro que está en curso.  Uno nuevo es un paquete recién mandado, y
+// le dice al server dónde está el héroe.
 void WatchOther(const CHARACTER* hero)
 {
     const bool same = hero->PathNum == s_other.count
@@ -117,17 +109,23 @@ void WatchOther(const CHARACTER* hero)
     s_other.count = hero->PathNum;
     memcpy(s_other.x, hero->PathX, sizeof(s_other.x));
     memcpy(s_other.y, hero->PathY, sizeof(s_other.y));
-    s_lastOther = Now();
     ForgetAnswers();
 }
 
 // La regla numérica del A* del juego (Path_Legacy.cpp): el bit 0x20 no cierra, y
-// en zona segura se pasa entre los personajes parados.
+// en zona segura se pasa entre los personajes parados.  MoveCharactersClient marca en
+// cada paso (bit 2) la casilla de cada personaje, también la del héroe: a él no lo frena.
 bool CanStep(int fromX, int fromY, int x, int y)
 {
-    const int attr = TerrainWall[y * 256 + x], from = TerrainWall[fromY * 256 + fromX];
+    const CHARACTER* hero = AsCharacter(Hero);
+    int attr = TerrainWall[y * 256 + x];
+    const int from = TerrainWall[fromY * 256 + fromX];
+    if (x == hero->PositionX && y == hero->PositionY) attr &= ~2;
     return ((attr & 0x20) ? attr - 0x20 : attr) < (((attr | from) & 1) ? 4 : 2);
 }
+
+// Una pared o un hueco.  Al lado de otro personaje se sigue por la recta.
+bool IsWall(int x, int y) { return (TerrainWall[(y & 255) * 256 + (x & 255)] & ~(0x20 | 2 | 1)) != 0; }
 
 float CenterOf(int tile) { return (tile + 0.5f) * 100.0f; }
 
@@ -194,11 +192,10 @@ void PutOnLine(float facing)
     for (int i = 0; i < s_walk.count; ++i) {
         const int x = s_walk.x[i], y = s_walk.y[i];
         const float offX = s_walk.side[i] * -100.0f * rightX, offY = s_walk.side[i] * -100.0f * rightY;
-        const int besideX = (offX > 1.0f ? x + 1 : offX < -1.0f ? x - 1 : x) & 255;
-        const int besideY = (offY > 1.0f ? y + 1 : offY < -1.0f ? y - 1 : y) & 255;
+        const int besideX = offX > 1.0f ? x + 1 : offX < -1.0f ? x - 1 : x;
+        const int besideY = offY > 1.0f ? y + 1 : offY < -1.0f ? y - 1 : y;
         const bool open = (besideX != x || besideY != y) && s_credit.left > LineCreditMs
-            && CanStep(s_walk.x[0], s_walk.y[0], besideX, y) && CanStep(s_walk.x[0], s_walk.y[0], x, besideY)
-            && CanStep(s_walk.x[0], s_walk.y[0], besideX, besideY);
+            && !IsWall(besideX, y) && !IsWall(x, besideY) && !IsWall(besideX, besideY);
         s_walk.offX[i] = open ? offX : 0.0f;
         s_walk.offY[i] = open ? offY : 0.0f;
     }
@@ -323,8 +320,9 @@ void Advance(unsigned char* ent, CHARACTER* hero, bool owned, float facing, floa
     // tiene más cerca.
     const bool fromBehind = p.progress <= (sameWay ? 0.2f : 0.5f);
     // Girando la vista la dirección cambia todo el tiempo, y cada tramo le cuesta al
-    // server: se dobla al llegar a cada casilla.  Por las teclas, enseguida.
-    if (walking && !sameWay && !again && p.progress > 0.2f && WalkDirection::Apart(s_walk.stick, stick) < KeepDirection)
+    // server: se dobla una vez por casilla, al llegar.  Por las teclas, enseguida.
+    if (walking && !sameWay && !again && (p.progress > 0.2f || hero->PathCurrent == 0)
+        && WalkDirection::Apart(s_walk.stick, stick) < KeepDirection)
         return;
     const int startX = fromBehind ? p.behindX : p.aheadX, startY = fromBehind ? p.behindY : p.aheadY;
     // Sigue por la misma recta, o por la que pasa por donde iba.
@@ -346,13 +344,19 @@ void Advance(unsigned char* ent, CHARACTER* hero, bool owned, float facing, floa
     // cuatro subpasos), sin pasar antes por el centro de la vieja: responde enseguida.
     // Siguiendo derecho no vuelve al primero si ya lo pasó.
     const BYTE substep = hero->Movement == 0 ? 0 : !sameWay ? 2 : fromBehind && p.progress > 0.05f ? 1 : 0;
-    if (CanSend()) Send(ent, facing, stick, count, x, y, side, substep);
+    if (gNetwork.MoveReady()) Send(ent, facing, stick, count, x, y, side, substep);
 }
 }
 
 bool DirectWalk::Wanted() { return s_wanted; }
 
-bool DirectWalk::JustSent() { return !Waited(s_lastSend); }
+bool DirectWalk::JustSent() { return Now() - s_lastSend < MoveGap(); }
+
+DWORD DirectWalk::MoveGap()
+{
+    const float extra = s_unsteady * 2.0f;
+    return MinSendMs + (extra < MaxExtraMs ? (DWORD)extra : MaxExtraMs);
+}
 
 void DirectWalk::OntoLine(int point, float& x, float& y)
 {
@@ -380,7 +384,7 @@ void DirectWalk::Drift(float& x, float& y)
     // Al lado de una pared la vista no se le arrima.
     const int tileX = (int)((hero->Object.Position[0] - side * rightX) * 0.01f);
     const int tileY = (int)((hero->Object.Position[1] - side * rightY) * 0.01f);
-    const float most = CanStep(hero->PositionX, hero->PositionY, tileX & 255, tileY & 255) ? 60.0f : 25.0f;
+    const float most = IsWall(tileX, tileY) ? 25.0f : 60.0f;
     side = side > most ? most : side < -most ? -most : side;
     x = side * rightX;
     y = side * rightY;
@@ -464,5 +468,5 @@ void DirectWalk::Tick(unsigned char* ent, float x, float y, bool pressed)
         }
         s_walk.phase = s_walk.Stopping;
     }
-    if (s_walk.phase == s_walk.Stopping && CanSend()) SendStop(ent);
+    if (s_walk.phase == s_walk.Stopping && gNetwork.MoveReady()) SendStop(ent);
 }
