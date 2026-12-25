@@ -8,6 +8,7 @@
 #include "structs.h"
 #include "globals.h"
 #include "functions.h"
+#include <iterator>
 #include <string.h>
 
 using WalkDirection::Step;
@@ -20,7 +21,8 @@ namespace
 constexpr DWORD MinSendMs = 140, MaxExtraMs = 120;
 // Con más de 15 giros (0x18) en 2 s el server desconecta (HackPacketCheck.txt).
 constexpr DWORD MinTurnMs = 400;
-// Una palanca apoyada entre dos direcciones no debe saltar de una a la otra.
+// Un giro menor (de la palanca, o de la vista en primera persona) no corta el tramo
+// en curso: lo sigue el próximo.
 constexpr float KeepDirection = 16.0f;
 
 struct
@@ -29,9 +31,10 @@ struct
     // ya es otro (un click, un ataque, la caminata del mapa).
     bool active = false;
     bool fromStanding = false;
-    Step toward{ 0, 0 };
+    float facing = 0.0f;
     int  count = 0;
     BYTE x[15] = {}, y[15] = {};
+    float side[15] = {};         // WalkDirection::Along, en cada casilla
     // Stopping: se soltó y falta avisarle al server en qué casilla para.
     enum { Walking, Stopping, Stopped } phase = Walking;
     int  stopX = 0, stopY = 0;
@@ -43,8 +46,10 @@ struct { BYTE current = 0, substep = 0, count = 0, x[15] = {}, y[15] = {}; } s_o
 // El server contesta cada 0x10 que acepta con la última casilla del camino
 // (Confirmed).  Si no contesta es que lo descartó: con la red irregular dos
 // llegan casi juntos aunque hayan salido separados.  Se mide cuánto tarda la
-// respuesta y cuánto varía, en ms.
-struct { bool waiting = false; int x = 0, y = 0; DWORD since = 0; } s_answer;
+// respuesta y cuánto varía, en ms.  Se recuerdan los últimos: si la red se pone lenta,
+// la respuesta llega cuando ya se mandó otro, y hay que enterarse de cuánto tardó.
+struct Sent { bool waiting = false; int x = 0, y = 0; DWORD since = 0; } s_sent[4];
+int   s_newest = 0;
 float s_roundTrip = 100.0f, s_unsteady = 10.0f;
 
 DWORD s_lastSend = 0;            // último tramo
@@ -65,7 +70,13 @@ bool Waited(DWORD since)
     return Now() - since >= MinSendMs + (extra < MaxExtraMs ? (DWORD)extra : MaxExtraMs);
 }
 bool CanSend() { return Waited(s_lastSend) && Waited(s_lastOther); }
-bool IsLost() { return s_answer.waiting && (float)(Now() - s_answer.since) > 200.0f + s_roundTrip + 4.0f * s_unsteady; }
+// El último tramo o aviso sigue sin respuesta, y ya tendría que haber llegado.
+bool IsLost()
+{
+    const Sent& last = s_sent[s_newest];
+    return last.waiting && (float)(Now() - last.since) > 200.0f + s_roundTrip + 4.0f * s_unsteady;
+}
+void ForgetAnswers() { for (Sent& sent : s_sent) sent.waiting = false; }
 
 bool OwnsPath(const CHARACTER* hero)
 {
@@ -89,7 +100,7 @@ void WatchOther(const CHARACTER* hero)
     memcpy(s_other.x, hero->PathX, sizeof(s_other.x));
     memcpy(s_other.y, hero->PathY, sizeof(s_other.y));
     s_lastOther = Now();
-    s_answer.waiting = false;
+    ForgetAnswers();
 }
 
 // La regla numérica del A* del juego (Path_Legacy.cpp): el bit 0x20 no cierra, y
@@ -151,15 +162,13 @@ bool SendPath(unsigned char* ent, Step step)
     MouseUpdateTimeMax = clickWait;
     if (hero->PathNum == 0) return false;   // Chaos Machine con items
     s_lastSend = Now();
-    s_answer.waiting = true;
-    s_answer.x = hero->PathX[hero->PathNum - 1];
-    s_answer.y = hero->PathY[hero->PathNum - 1];
-    s_answer.since = s_lastSend;
+    s_newest = (s_newest + 1) % (int)std::size(s_sent);
+    s_sent[s_newest] = { true, hero->PathX[hero->PathNum - 1], hero->PathY[hero->PathNum - 1], s_lastSend };
     return true;
 }
 
 // substep: por dónde entra al tramo (ver Advance).
-void Send(unsigned char* ent, Step toward, int count, const BYTE* x, const BYTE* y, BYTE substep)
+void Send(unsigned char* ent, float facing, int count, const BYTE* x, const BYTE* y, const float* side, BYTE substep)
 {
     CHARACTER* hero = AsCharacter(ent);
     const bool standing = hero->Movement == 0;
@@ -177,10 +186,11 @@ void Send(unsigned char* ent, Step toward, int count, const BYTE* x, const BYTE*
 
     s_walk.active = true;
     s_walk.fromStanding = standing;
-    s_walk.toward = toward;
+    s_walk.facing = facing;
     s_walk.count = count;
     memcpy(s_walk.x, x, count);
     memcpy(s_walk.y, y, count);
+    memcpy(s_walk.side, side, count * sizeof(*side));
     s_walk.phase = s_walk.Walking;
 }
 
@@ -263,13 +273,7 @@ bool OrderComesFirst(const CHARACTER* hero, bool owned, bool pressed)
 void Advance(unsigned char* ent, CHARACTER* hero, bool owned, float facing, bool again)
 {
     const bool walking = owned && s_walk.phase == s_walk.Walking;
-    Step toward = WalkDirection::Toward(facing);
-    if (walking) {
-        const Step last = s_walk.toward;
-        if (WalkDirection::Apart(WalkDirection::AngleOf((float)last.x, (float)last.y), facing) < KeepDirection)
-            toward = last;
-    }
-    const bool sameWay = walking && toward == s_walk.toward;
+    const bool sameWay = walking && WalkDirection::Apart(s_walk.facing, facing) < KeepDirection;
     // Casillas que le quedan al tramo después de la que está pisando.
     const int left = hero->PathNum - 1 - hero->PathCurrent;
     if (sameWay && left > 1 && !again) return;
@@ -279,9 +283,14 @@ void Advance(unsigned char* ent, CHARACTER* hero, bool owned, float facing, bool
     // tiene más cerca.
     const bool fromBehind = p.progress <= (sameWay ? 0.2f : 0.5f);
     const int startX = fromBehind ? p.behindX : p.aheadX, startY = fromBehind ? p.behindY : p.aheadY;
+    // Sigue por la misma recta, o por la que pasa por donde iba.
+    const int start = hero->PathCurrent + (fromBehind ? 0 : 1);
+    const float startSide = walking && start < s_walk.count
+        ? s_walk.side[start] * cosf((facing - s_walk.facing) * 0.017453292f) : 0.0f;
     BYTE x[1 + WalkDirection::Length], y[1 + WalkDirection::Length];
-    const int count = WalkDirection::Route(startX, startY, toward,
-        [&](int tx, int ty) { return CanStep(startX, startY, tx, ty); }, x, y);
+    float side[1 + WalkDirection::Length];
+    const int count = WalkDirection::Route(startX, startY, facing, startSide,
+        [&](int tx, int ty) { return CanStep(startX, startY, tx, ty); }, x, y, side);
     if (count <= 1) {
         if (hero->Movement == 0) TurnBody(hero, facing);
         else if (owned) BeginStop(hero);
@@ -291,7 +300,9 @@ void Advance(unsigned char* ent, CHARACTER* hero, bool owned, float facing, bool
     if (sameWay && !again && count - 1 <= (fromBehind ? left : left - 1)) return;
     // Doblando en marcha va derecho hacia la primera casilla nueva (el tercero de los
     // cuatro subpasos), sin pasar antes por el centro de la vieja: responde enseguida.
-    if (CanSend()) Send(ent, toward, count, x, y, !sameWay && hero->Movement != 0 ? 2 : 0);
+    // Siguiendo derecho no vuelve al primero si ya lo pasó.
+    const BYTE substep = hero->Movement == 0 ? 0 : !sameWay ? 2 : fromBehind && p.progress > 0.05f ? 1 : 0;
+    if (CanSend()) Send(ent, facing, count, x, y, side, substep);
 }
 }
 
@@ -299,14 +310,45 @@ bool DirectWalk::Wanted() { return s_wanted; }
 
 bool DirectWalk::JustSent() { return !Waited(s_lastSend); }
 
+void DirectWalk::Drift(float& x, float& y)
+{
+    x = y = 0.0f;
+    if (!Hero || s_walk.phase != s_walk.Walking) return;
+    const CHARACTER* hero = AsCharacter(Hero);
+    if (!OwnsPath(hero) || hero->PathCurrent + 1 >= s_walk.count) return;
+    const float angle = s_walk.facing * 0.017453292f, rightX = cosf(angle), rightY = sinf(angle);
+    const auto line = [&](int i) {
+        return CenterOf(s_walk.x[i]) * rightX + CenterOf(s_walk.y[i]) * rightY - s_walk.side[i] * 100.0f;
+    };
+    const float here = line(hero->PathCurrent);
+    if (fabsf(line(hero->PathCurrent + 1) - here) > 1.0f) return;   // se desliza por una pared
+    float side = hero->Object.Position[0] * rightX + hero->Object.Position[1] * rightY - here;
+    // Al lado de una pared la vista no se le arrima.
+    const int tileX = (int)((hero->Object.Position[0] - side * rightX) * 0.01f);
+    const int tileY = (int)((hero->Object.Position[1] - side * rightY) * 0.01f);
+    const float most = CanStep(hero->PositionX, hero->PositionY, tileX & 255, tileY & 255) ? 60.0f : 25.0f;
+    side = side > most ? most : side < -most ? -most : side;
+    x = side * rightX;
+    y = side * rightY;
+}
+
 void DirectWalk::Confirmed(int x, int y)
 {
-    if (!s_answer.waiting || x != s_answer.x || y != s_answer.y) return;
-    s_answer.waiting = false;
-    const DWORD took = Now() - s_answer.since;
-    const float off = (took < 1000 ? (float)took : 1000.0f) - s_roundTrip;
-    s_roundTrip += off * 0.2f;
-    s_unsteady += (fabsf(off) - s_unsteady) * 0.2f;
+    // Del más nuevo al más viejo.  Llegan en orden: los anteriores al que contesta ya
+    // no se esperan.
+    constexpr int count = (int)std::size(s_sent);
+    bool found = false;
+    for (int i = 0; i < count; ++i) {
+        Sent& sent = s_sent[(s_newest + count - i) % count];
+        if (!found && sent.waiting && sent.x == x && sent.y == y) {
+            found = true;
+            const DWORD took = Now() - sent.since;
+            const float off = (took < 1500 ? (float)took : 1500.0f) - s_roundTrip;
+            s_roundTrip += off * 0.2f;
+            s_unsteady += (fabsf(off) - s_unsteady) * 0.2f;
+        }
+        if (found) sent.waiting = false;
+    }
 }
 
 void DirectWalk::Tick(unsigned char* ent, float x, float y, bool pressed)
@@ -317,7 +359,7 @@ void DirectWalk::Tick(unsigned char* ent, float x, float y, bool pressed)
         s_map = map;
         s_walk.active = false;
         s_walk.phase = s_walk.Stopped;
-        s_answer.waiting = false;
+        ForgetAnswers();
         s_order = 0;
         s_orderFirst = false;
     }
@@ -328,7 +370,7 @@ void DirectWalk::Tick(unsigned char* ent, float x, float y, bool pressed)
     if (hero->JumpTime != 0) {
         s_walk.active = false;
         s_walk.phase = s_walk.Stopped;
-        s_answer.waiting = false;
+        ForgetAnswers();
         return;
     }
     // Congelado (SetPlayerStop en el andador) o editando.
@@ -359,7 +401,7 @@ void DirectWalk::Tick(unsigned char* ent, float x, float y, bool pressed)
         BeginStop(hero);
     }
     // El aviso de dónde paró no llegó: va de nuevo.
-    if (lost && s_answer.waiting && (hero->Movement == 0 || s_walk.phase == s_walk.Stopped)) {
+    if (lost && s_sent[s_newest].waiting && (hero->Movement == 0 || s_walk.phase == s_walk.Stopped)) {
         if (hero->Movement == 0) {
             s_walk.stopX = (int)(hero->Object.Position[0] * 0.01f);
             s_walk.stopY = (int)(hero->Object.Position[1] * 0.01f);

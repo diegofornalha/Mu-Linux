@@ -40,6 +40,7 @@ float CameraPosition[3], CameraAngle[3] = { 0.0f, 0.0f, -45.0f };
 bool CameraTopViewEnabled;
 float s_alpha = 1.0f;
 float RenderInterpolation_Alpha() { return s_alpha; }
+namespace DirectWalk { void Drift(float& x, float& y) { x = y = 0.0f; } }
 struct { int map; int GetCurrentMap() const { return map; } } gMapManager;
 enum { ANTILAG_INTERFACE };
 struct { float DrawDistanceScale() const { return 1.0f; } int GetLookSpeed() const { return 5; }

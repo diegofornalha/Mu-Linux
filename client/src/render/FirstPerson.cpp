@@ -6,6 +6,7 @@
 #include "app/config/UserSettings.h"
 #include "app/core/Window.h"
 #include "assets/text/ClientText.h"
+#include "game/core/DirectWalk.h"
 #include "game/core/MapManager.h"
 #include "game/core/RenderInterpolation.h"
 #include "platform/IInput.h"
@@ -180,9 +181,11 @@ void FirstPerson::EndStep()
     } else {
         // El héroe va de casilla en casilla y sube los escalones de golpe: la vista,
         // no.
-        s_view.eye[0] += dx * 0.5f;
-        s_view.eye[1] += dy * 0.5f;
-        s_view.eye[2] += (goal[2] - s_view.eye[2]) * 0.3f;
+        float driftX, driftY;
+        DirectWalk::Drift(driftX, driftY);
+        s_view.eye[0] += (dx - driftX) * FollowAlong;
+        s_view.eye[1] += (dy - driftY) * FollowAlong;
+        s_view.eye[2] += (goal[2] - s_view.eye[2]) * FollowUp;
     }
     s_view.map = map;
     s_view.entering = wanted;

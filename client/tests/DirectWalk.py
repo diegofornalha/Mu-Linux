@@ -23,6 +23,7 @@ FIXTURE = r'''
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <iterator>
 #include <vector>
 #define __cdecl
 using std::fabsf; using std::sqrtf; using std::atan2f;
@@ -40,6 +41,7 @@ struct CHARACTER {
 CHARACTER* AsCharacter(void* p) { return static_cast<CHARACTER*>(p); }
 OBJECT* AsObject(void* p) { return &AsCharacter(p)->Object; }
 
+CHARACTER* Hero;
 BYTE TerrainWall[256 * 256];
 float CameraAngle[3] = { 0.0f, 0.0f, -45.0f };
 DWORD MouseUpdateTime, MouseUpdateTimeMax, TargetX, TargetY;
@@ -173,6 +175,7 @@ void Walker() {
 }
 
 void Start(int x, int y, unsigned newSeed) {
+    Hero = hero;
     std::memset(hero, 0, sizeof(*hero));
     hero->PositionX = hero->TargetX = x; hero->PositionY = hero->TargetY = y;
     hero->Object.Position[0] = (x + 0.5f) * 100.0f; hero->Object.Position[1] = (y + 0.5f) * 100.0f;
@@ -278,6 +281,41 @@ void Straight() {
         }
 }
 
+// Primera persona: con la vista en cualquier ángulo la W va hacia donde se mira.
+void AnyAngle() {
+    scene = "vista en cualquier ángulo";
+    std::memset(TerrainWall, 0, sizeof(TerrainWall));
+    speed = 15.0f; minFrame = 8; maxFrame = 24; latency = 40; jitter = 0;
+    float worst = 0.0f, sway = 0.0f;
+    for (int yaw = -180; yaw < 180; yaw += 5) {
+        CameraAngle[2] = (float)yaw;
+        Start(128, 128, 17);
+        Hold(0, -1);
+        const float x = hero->Object.Position[0], y = hero->Object.Position[1], a = yaw * 0.017453292f;
+        float before = 0.0f, eyeX = x, eyeY = y;
+        for (int i = 0; i < 250; ++i) {
+            Tick();
+            const float dx = hero->Object.Position[0] - x, dy = hero->Object.Position[1] - y;
+            const float ahead = dx * std::sin(a) + dy * std::cos(a), side = dx * std::cos(a) - dy * std::sin(a);
+            worst = std::max(worst, std::fabs(side));
+            Require(std::fabs(side) < 60.0f, "se aparta de donde se mira");
+            before = ahead;
+            // La vista (FirstPerson::EndStep) va por la recta.
+            float driftX, driftY;
+            DirectWalk::Drift(driftX, driftY);
+            eyeX += (hero->Object.Position[0] - driftX - eyeX) * 0.4f;
+            eyeY += (hero->Object.Position[1] - driftY - eyeY) * 0.4f;
+            sway = std::max(sway, std::fabs((eyeX - x) * std::cos(a) - (eyeY - y) * std::sin(a)));
+            Require(sway < 6.0f, "la vista se balancea");
+        }
+        Require(before > 0.86f * speed * 249, "camina más lento que con el mouse");
+        ReleaseAndCheck(true);
+        Require(server.dropped == 0, "tramos a menos de 100 ms");
+    }
+    CameraAngle[2] = -45.0f;
+    std::printf("DirectWalk: hacia cualquier ángulo se aparta %.2f casillas como mucho, y la vista %.2f\n", worst * 0.01f, sway * 0.01f);
+}
+
 // Un toque corto es un paso de una casilla, siempre.
 void Taps() {
     scene = "toques cortos";
@@ -323,6 +361,28 @@ void Turns() {
                 ReleaseAndCheck(true);
             }
     std::printf("DirectWalk: cambio de lado en %d ms de promedio, %d ms como mucho\n", total * 40 / cases, (worst + 1) * 40);
+}
+
+// La red se pone lenta de golpe: las respuestas llegan tarde y no por eso se manda
+// de más (el server cobra cada inicio y se queda sin saldo).
+void Slower() {
+    scene = "red que se pone lenta";
+    std::memset(TerrainWall, 0, sizeof(TerrainWall));
+    speed = 16.0f; minFrame = 8; maxFrame = 24; jitter = 0;
+    double lowest = 2000;
+    for (double slow : { 120.0, 160.0, 220.0, 300.0, 400.0 }) {
+        latency = 40;
+        Start(40, 60, 23);
+        Hold(1, 0);
+        for (int i = 0; i < 400; ++i) { Tick(); if (i % 100 == 99) { Hold(i % 200 == 99 ? -1 : 1, 0); } }
+        latency = slow;
+        const int before = sent;
+        for (int i = 0; i < 1000; ++i) { Tick(); if (i % 100 == 99) { Hold(i % 200 == 99 ? -1 : 1, 0); } }
+        Require(sent - before <= 1000 * 16 / 200 + 24, "manda de más con la red lenta");
+        lowest = std::min(lowest, server.lowest);
+        ReleaseAndCheck(false);
+    }
+    std::printf("DirectWalk: con la red lenta el saldo no baja de %.0f ms\n", lowest);
 }
 
 // Mapas al azar con paredes, un jugador que aprieta cualquier cosa y clicks al piso
@@ -393,8 +453,10 @@ void Play(int round, bool bursty) {
 
 int main() {
     Straight();
+    AnyAngle();
     Taps();
     Turns();
+    Slower();
     long received = 0, dropped = 0;
     int farthest = 0;
     double lowest = 2000;

@@ -20,6 +20,11 @@ bool Wanted();
 // click al piso, el ataque y levantar un item esperan.  Con sólo mouse, nunca.
 bool JustSent();
 
+// Las casillas cruzan de un lado al otro la recta hacia donde se camina
+// (WalkDirection::Along).  Cuánto está el héroe a un costado de ella, en unidades
+// del mundo: la primera persona va por la recta, y no se balancea.
+void Drift(float& x, float& y);
+
 // El server contestó un 0x10 del héroe: (x, y) es la última casilla del camino.
 void Confirmed(int x, int y);
 }

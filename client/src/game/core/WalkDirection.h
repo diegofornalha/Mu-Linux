@@ -2,6 +2,7 @@
 // WalkDirection.h — cuentas de caminar en una dirección de la pantalla (teclado,
 // mando y joystick táctil).  Sin nada del juego: las prueba tests/WalkDirection.py.
 #include <cmath>
+#include <initializer_list>
 
 namespace WalkDirection
 {
@@ -57,37 +58,35 @@ inline Step Turned(Step step, int eighths)
     return Neighbor(AngleOf((float)step.x, (float)step.y) + 45.0f * eighths);
 }
 
-// Dirección de un tramo de `Length` casillas, de 16 posibles: las 8 vecinas y las
-// del medio.  Con el teclado y la cámara del 0.97k son siempre vecinas.
-constexpr int Length = 3;
-inline Step Toward(float facing)
+// El paso siguiente para ir hacia `facing`: de las dos vecinas que lo encierran, la
+// que deja al héroe más cerca de la recta.  side: cuánto está a un costado de ella
+// (en casillas, hacia la derecha), y queda actualizado.  Así los pasos se compensan
+// y se camina hacia cualquier ángulo sin torcerse.  Con el teclado y la cámara del
+// 0.97k es siempre la misma vecina.
+inline Step Along(float facing, float& side)
 {
-    constexpr Step directions[16] = {
-        { 0, -3 }, { 1, -3 }, { 3, -3 }, { 3, -1 }, { 3, 0 }, { 3, 1 }, { 3, 3 }, { 1, 3 },
-        { 0, 3 }, { -1, 3 }, { -3, 3 }, { -3, 1 }, { -3, 0 }, { -3, -1 }, { -3, -3 }, { -1, -3 } };
-    Step best = directions[0];
-    float bestApart = 1000.0f;
-    for (const Step d : directions) {
-        const float apart = Apart(AngleOf((float)d.x, (float)d.y), facing);
-        if (apart < bestApart) { bestApart = apart; best = d; }
+    const float angle = facing * 0.017453292f, rightX = std::cos(angle), rightY = std::sin(angle);
+    const int eighth = (int)(Wrap360(facing) / 45.0f);
+    Step best = Neighbors[eighth & 7];
+    float bestSide = 1000.0f;
+    for (int i = 0; i < 2; ++i) {
+        const Step step = Neighbors[(eighth + i) & 7];
+        const float after = side + step.x * rightX + step.y * rightY;
+        if (std::fabs(after) < std::fabs(bestSide)) { best = step; bestSide = after; }
     }
+    side = bestSide;
     return best;
 }
 
-// Casillas avanzadas después de `count` pasos hacia `toward`.
-inline Step After(Step toward, int count)
-{
-    return { (int)std::lround(toward.x * count / (float)Length), (int)std::lround(toward.y * count / (float)Length) };
-}
-
 // Camino de hasta `Length` casillas desde (x, y).  open(x, y): se puede pisar.
-// Una casilla cerrada se esquiva a 45 grados, hacia el lado desde donde se puede
-// retomar la dirección: el héroe se desliza por la pared en vez de clavarse, y
+// Una casilla cerrada se esquiva hacia el lado que menos se aparta y desde donde se
+// puede retomar la dirección: el héroe se desliza por la pared en vez de clavarse, y
 // nunca se aleja.  Como el A* del juego, en diagonal no pasa entre dos cerradas.
-// Llena pathX/pathY con la casilla de salida y las que siguen, y devuelve cuántas
-// son (1: no hay lugar para ese lado).
+// Llena pathX/pathY con la casilla de salida y las que siguen, y sides con el `side`
+// de cada una (ver Along), y devuelve cuántas son (1: no hay lugar para ese lado).
+constexpr int Length = 3;
 template <class Open>
-int Route(int x, int y, Step toward, Open open, unsigned char* pathX, unsigned char* pathY)
+int Route(int x, int y, float facing, float side, Open open, unsigned char* pathX, unsigned char* pathY, float* sides)
 {
     const auto passes = [&](int fromX, int fromY, Step step) {
         const int toX = fromX + step.x, toY = fromY + step.y;
@@ -97,21 +96,27 @@ int Route(int x, int y, Step toward, Open open, unsigned char* pathX, unsigned c
     int count = 1;
     pathX[0] = (unsigned char)x;
     pathY[0] = (unsigned char)y;
-    for (int i = 1; i <= Length; ++i) {
-        const Step before = After(toward, i - 1), now = After(toward, i);
-        Step step{ now.x - before.x, now.y - before.y };
+    sides[0] = side;
+    while (count <= Length) {
+        Step step = Along(facing, side);
         if (!passes(x, y, step)) {
-            const Step left = Turned(step, -1), right = Turned(step, 1);
-            const bool canLeft = passes(x, y, left), canRight = passes(x, y, right);
-            if (!canLeft && !canRight) break;
-            const bool leftGoesOn = canLeft && passes(x + left.x, y + left.y, step);
-            const bool rightGoesOn = canRight && passes(x + right.x, y + right.y, step);
-            step = leftGoesOn != rightGoesOn ? (leftGoesOn ? left : right) : (canLeft ? left : right);
+            const Step wanted = step;
+            float least = 1000.0f;
+            for (const int turn : { -1, 1, -2, 2 }) {
+                const Step other = Turned(wanted, turn);
+                const float apart = Apart(AngleOf((float)other.x, (float)other.y), facing);
+                if (apart > 75.0f || !passes(x, y, other)) continue;
+                const float cost = apart + (passes(x + other.x, y + other.y, wanted) ? 0.0f : 50.0f);
+                if (cost < least - 0.01f) { least = cost; step = other; }
+            }
+            if (least == 1000.0f) break;
+            side = 0.0f;
         }
         x += step.x;
         y += step.y;
         pathX[count] = (unsigned char)x;
         pathY[count] = (unsigned char)y;
+        sides[count] = side;
         ++count;
     }
     return count;

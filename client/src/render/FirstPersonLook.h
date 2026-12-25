@@ -14,6 +14,8 @@ constexpr float MinDown = -60.0f, MaxDown = 75.0f, StartDown = 8.0f;
 constexpr int Steps = 10;
 // Desde qué parte del recorrido está dentro del cuerpo.
 constexpr float InsideBody = 0.86f;
+// Qué parte de lo que le falta para alcanzar al héroe recorre la vista en cada paso.
+constexpr float FollowAlong = 0.4f, FollowUp = 0.3f;
 // Un brillo más cerca que esto tapa la vista.
 constexpr float NearestGlow = 70.0f;
 

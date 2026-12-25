@@ -4,7 +4,8 @@
 Compila src/game/core/WalkDirection.h tal cual. Comprueba que cada dirección se
 vea en la pantalla hacia ese lado con la cámara en cualquier ángulo, que con la
 del 0.97k las cuentas de IDA den lo mismo que siempre, y que un tramo no pise una
-casilla cerrada ni aleje al héroe de donde se lo empuja.
+casilla cerrada ni aleje al héroe de donde se lo empuja. Caminando mucho hacia
+cualquier ángulo no se tiene que apartar de la recta.
 """
 import argparse
 from pathlib import Path
@@ -41,10 +42,18 @@ int Screen()
             ++directions;
             Require(std::fabs(right - x) < 0.001f && std::fabs(down - y) < 0.001f, "no va hacia ese lado de la pantalla");
         }
-    // El tramo elegido se aparta a lo sumo la mitad de lo que separa a dos vecinos.
+    // Los pasos se compensan: a media casilla de la recta como mucho.
     for (float facing = 0.0f; facing < 360.0f; facing += 0.5f) {
-        const Step d = Toward(facing);
-        Require(Apart(AngleOf((float)d.x, (float)d.y), facing) <= 13.3f, "tramo hacia otro lado");
+        const float f = facing * 0.017453292f;
+        float side = 0.0f;
+        int x = 0, y = 0;
+        for (int i = 0; i < 60; ++i) {
+            const Step d = Along(facing, side);
+            Require(Apart(AngleOf((float)d.x, (float)d.y), facing) < 45.01f, "un paso hacia otro lado");
+            x += d.x;
+            y += d.y;
+            Require(std::fabs(x * std::cos(f) + y * std::sin(f) - side) < 0.01f && std::fabs(side) < 0.51f, "se aparta de la recta");
+        }
         const Step n = Neighbor(facing);
         Require(Apart(AngleOf((float)n.x, (float)n.y), facing) <= 22.5f, "vecina hacia otro lado");
     }
@@ -61,8 +70,8 @@ void Original()
     for (const Keys& k : keys) {
         const float facing = OnScreen(k.x, k.y, -45.0f);
         Require(Neighbor(facing) == k.step, "WASD con la cámara normal");
-        const Step three = Toward(facing);
-        Require(three == Step{ k.step.x * 3, k.step.y * 3 }, "tramo de WASD");
+        float side = 0.0f;
+        for (int i = 0; i < 50; ++i) Require(Along(facing, side) == k.step, "tramo de WASD");
     }
     for (int angle = 0; angle < 360; ++angle) {
         Require(TowardCursor(angle, -45.0f) == (405 - angle) % 360, "el 405 de IDA");
@@ -93,11 +102,12 @@ int Routes()
             return !closed[ty][tx];
         };
         for (int i = 0; i < 16; ++i) {
-            const Step toward = Toward(i * 22.5f + (float)(random() % 20) - 10.0f);
+            const float facing = i % 2 ? (float)(random() % 360) : i / 2 * 45.0f, f = facing * 0.017453292f;
+            const float side = i % 2 ? (random() % 100) * 0.01f - 0.5f : 0.0f;
             unsigned char px[1 + Length], py[1 + Length];
-            const int count = Route(x, y, toward, open, px, py);
-            Require(count >= 1 && count <= 1 + Length && px[0] == x && py[0] == y, "largo o salida");
-            const float length = std::sqrt((float)(toward.x * toward.x + toward.y * toward.y));
+            float sides[1 + Length];
+            const int count = Route(x, y, facing, side, open, px, py, sides);
+            Require(count >= 1 && count <= 1 + Length && px[0] == x && py[0] == y && sides[0] == side, "largo o salida");
             float before = 0.0f;
             for (int k = 1; k < count; ++k) {
                 const int dx = px[k] - px[k - 1], dy = py[k] - py[k - 1];
@@ -105,13 +115,16 @@ int Routes()
                 Require(!closed[py[k]][px[k]], "pisa una pared");
                 if (dx && dy)
                     Require(!closed[py[k - 1]][px[k]] || !closed[py[k]][px[k - 1]], "pasa entre dos paredes");
-                const float along = ((px[k] - x) * toward.x + (py[k] - y) * toward.y) / length;
-                Require(along >= before - 0.33f, "retrocede");
+                const float along = (px[k] - x) * std::sin(f) - (py[k] - y) * std::cos(f);
+                Require(along > before + 0.25f, "retrocede o se queda");
+                Require(std::fabs(sides[k]) < 1.01f, "side");
                 before = along;
             }
-            const Step end = After(toward, Length);
+            float free = side;
+            int endX = x, endY = y;
+            for (int k = 0; k < Length; ++k) { const Step step = Along(facing, free); endX += step.x; endY += step.y; }
             if (count == 1) ++blocked;
-            else if (px[count - 1] - x == end.x && py[count - 1] - y == end.y) ++full;
+            else if (px[count - 1] == endX && py[count - 1] == endY) ++full;
             else ++slid;
         }
     }
@@ -120,9 +133,13 @@ int Routes()
     // Pared recta: se desliza por ella hacia el lado abierto, sin quedarse.
     const auto wall = [](int tx, int ty) { return ty > 100 && !(tx == 99 && ty == 101); };
     unsigned char px[1 + Length], py[1 + Length];
-    const int count = Route(100, 101, Toward(45.0f), wall, px, py);   // hacia (+1, -1)
-    Require(count == 1 + Length && px[count - 1] == 103 && py[count - 1] == 101, "deslizarse por la pared");
-    Require(Route(100, 101, Toward(0.0f), wall, px, py) == 1, "de frente a la pared no camina");
+    float sides[1 + Length];
+    for (const float facing : { 45.0f, 30.0f, 20.0f }) {   // hacia (+1, -1), y casi de frente
+        const int count = Route(100, 101, facing, 0.0f, wall, px, py, sides);
+        Require(count == 1 + Length && px[count - 1] == 103 && py[count - 1] == 101, "deslizarse por la pared");
+    }
+    for (const float facing : { 0.0f, 10.0f, 350.0f })
+        Require(Route(100, 101, facing, 0.0f, wall, px, py, sides) == 1, "de frente a la pared no camina");
     return full + slid + blocked;
 }
 

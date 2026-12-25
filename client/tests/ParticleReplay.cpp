@@ -118,6 +118,10 @@ void __cdecl GL_SetBlendSrcAlpha(void) { Call("GL_SetBlendSrcAlpha"); }
 void __cdecl EnableAlphaBlend(void) { Call("EnableAlphaBlend"); }
 void __cdecl EnableAlphaTest(bool enable) { Call("EnableAlphaTest"); MixU(enable); }
 CUserSettings gUserSettings;
+#ifdef REPLAY_FIRST_PERSON
+#include "render/FirstPerson.h"
+bool FirstPerson::HidesGlow(const void*, const float*) { return false; }
+#endif
 void* __fastcall PhysicsManager_Construct(void* p) { return p; }
 extern "C" void DbgLogPublic(const char*) {}
 extern "C" { BYTE OffsetInventoryItems[64 * 68] = {}; }

@@ -31,6 +31,7 @@
 
 #include "stdafx.h"
 #include "app/config/UserSettings.h"
+#include "render/FirstPerson.h"
 #include "globals.h"
 #include "functions.h"
 
@@ -48,6 +49,8 @@ void RenderParticles(void)
     do {
         PARTICLE &pt = Particles[local_2c];
         if ((char)pt.Live == '\0') goto next_entry;
+        // DESVIACION: las que salen del héroe, en primera persona, taparían la vista.
+        if (FirstPerson::HidesGlow(nullptr, pt.Position)) goto next_entry;
 
         {
             // DESVIACION: bounds-check de entity_type. La tabla en DAT_083a7cc0 tiene
