@@ -17,7 +17,8 @@ namespace {
 void Crosshair_Render(float x, float y, bool enemy)
 {
     EnableAlphaTest(true);
-    constexpr float inner = 3.5f, outer = 7.0f, half = 0.4f, border = 0.4f;
+    // Medio píxel de 640 x 480: más fina, en una ventana chica no se dibuja.
+    constexpr float inner = 3.0f, outer = 8.0f, half = 0.5f, border = 0.5f;
     const float bars[5][4] = {
         { -half, -half, half, half }, { -outer, -half, -inner, half }, { inner, -half, outer, half },
         { -half, -outer, half, -inner }, { -half, inner, half, outer } };
