@@ -24,6 +24,7 @@ void Terrain_BeginBufferedPass();
 #include "platform/ITimer.h"
 #include "platform/IInput.h"
 #include "assets/data/ContentCatalog.h"
+#include "game/monster/MonsterSpawnTable.h"
 #include "game/item/ItemDefines.h"
 #include "game/item/RightClickMove.h"
 #include "app/config/UserSettings.h"
@@ -1204,6 +1205,13 @@ void __cdecl MoveCharacter(intptr_t p1)
 
     // ─── IDA L607: Alpha(o)
     Alpha(AsObject(o));
+    // DESVIACION: al aparecer, Alpha() baja BlendMeshLight junto con el alfa y
+    // nadie lo repone: las mallas aditivas (`_R`) de un modelo propio quedaban al
+    // 5%. Con blend_light en su sección de spawn.toml, el brillo sigue al alfa.
+    if (AsObject(o)->Type >= MODEL_MAX_VANILLA) {
+        const float light = MonsterSpawn_Get(AsCharacter(c)->MonsterIndex).BlendLight;
+        if (light >= 0.0f) AsObject(o)->BlendMeshLight = AsObject(o)->Alpha < light ? AsObject(o)->Alpha : light;
+    }
 
     // ─── IDA L608-611: shaky timer decay
     if (*(float*)&((CHARACTER*)(uintptr_t)(c))->Freeze > 0.0f) *(float*)&((CHARACTER*)(uintptr_t)(c))->Freeze -= 0.029999999f;

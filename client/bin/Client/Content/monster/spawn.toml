@@ -8,6 +8,8 @@
 #   right, left  arma de cada mano como [sección, índice] del item
 #   right_level, left_level, right_excellent
 #   blend_mesh, blend_light, subtype, hidden_mesh   campos del objeto
+#                con modelo propio (CustomMonster.txt), blend_light es el brillo de
+#                sus mallas aditivas (`_R`); sin él quedan casi apagadas
 #   level        CHARACTER::Level (el binario lo usa como estado de animación)
 #   blood        CHARACTER::Blood
 #   talk         true: se le habla aunque el índice sea menor a 230 (NPC propio)
@@ -1007,6 +1009,7 @@ speed = 20   # 200 ms por tile
 
 [spawn.191]   # Brasa (anillo de transformación +0): sonidos del Budge Dragon
 sounds = 2
+blend_light = 1.0
 
 [spawn.221]   # Daedalus (Laberinto del Minotauro, Lorencia)
 model = 390

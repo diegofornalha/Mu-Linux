@@ -35,7 +35,6 @@
 // not game logic. The post-hash render logic IS implemented.
 
 #include "stdafx.h"
-#include "app/core/ResourceLimits.h"
 #include "assets/model/ModelTypes.h"
 #include "render/BMDDevice.h"
 #include "render/BufferedDraw.h"
@@ -469,11 +468,7 @@ LAB_substate4_done:
     sType = AsObject(param_1)->Type;
 
     // Scale fixup for types 0x131/0x11d/0x140/0x141 at specific scale+x
-    // DESVIACION: también los modelos propios del catálogo.  Al aparecer, Alpha()
-    // les baja BlendMeshLight a 0.05 junto con el alfa y nadie lo repone: sus
-    // mallas `_R` (aditivas) quedaban apagadas.
-    if ((sType == 0x131 || sType == 0x11d || sType == 0x140 || sType == 0x141 ||
-         sType >= MODEL_MAX_VANILLA) &&
+    if ((sType == 0x131 || sType == 0x11d || sType == 0x140 || sType == 0x141) &&
         *(int *)&AsObject(param_1)->Alpha == 0x3f800000 &&
         *(int *)&AsObject(param_1)->BlendMeshLight  == 0x3d4ccccd) {
         AsObject(param_1)->BlendMeshLight = 1.0f;
