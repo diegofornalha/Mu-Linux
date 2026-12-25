@@ -552,6 +552,26 @@ void Render_Scene3D(void)
         gContentCatalog.GetFogColor(worldId, fog);
         cr = fog[0]; cg = fog[1]; cb = fog[2];
     }
+    // DESVIACION: iluminación mejorada (opciones de Iluminación, WebGPU). El
+    // perfil del mapa sale de LightingProfiles (tabla + maps.toml), según la
+    // zona en que esté el héroe.
+    const float heroX = Hero ? AsObject(Hero)->Position[0] : 0.0f;
+    const float heroY = Hero ? AsObject(Hero)->Position[1] : 0.0f;
+    const LightingProfiles::Look& lightLook =
+        LightingProfiles::Current(worldId, HeroTile, (int)(heroX * 0.01f), (int)(heroY * 0.01f));
+    const bool sky = gUserSettings.GetSky() && gCamera3D.ShowsHorizon() && lightLook.sky > 0.5f;
+    // DESVIACION: con el horizonte a la vista el fondo es el color de la niebla por
+    // profundidad (más abajo), que es el del cielo si lo hay, y entra de a poco con ella.
+    // La niebla no toca donde no se dibujó nada: lo translúcido sobre el vacío, que no
+    // escribe profundidad (todo Icarus), se sigue viendo.
+    const float eyes = FirstPerson::Weight(), outside = gCamera3D.HorizonWeight();
+    const float horizon = !Gfx::DepthFog() ? 0.0f : eyes > outside ? eyes : outside;
+    float haze[3] = {cr, cg, cb};
+    if (worldId == 7) { haze[0] = 0.02f; haze[1] = 0.16f; haze[2] = 0.24f; }   // Atlans, el agua
+    else if (sky) std::memcpy(haze, lightLook.horizon, sizeof(haze));
+    cr += (haze[0] - cr) * horizon;
+    cg += (haze[1] - cg) * horizon;
+    cb += (haze[2] - cb) * horizon;
     Gfx::ClearColor(cr, cg, cb, 1.0f);
 
     // ── 5. Main 3D viewport ──────────────────────────────────────────────────
@@ -564,18 +584,10 @@ void Render_Scene3D(void)
     int vpHeight = (topView || noInterface || gWindow.IsWide()) ? 0x1e0 : 0x1b0;
     GL_BeginViewport(0, 0, w, vpHeight);
     Camera_BuildMouseRay(MouseX, MouseY, (float*)&DAT_083a4110);
-    // DESVIACION: iluminación mejorada (opciones de Iluminación, WebGPU). El
-    // perfil del mapa sale de LightingProfiles (tabla + maps.toml), según la
-    // zona en que esté el héroe.
-    const float heroX = Hero ? AsObject(Hero)->Position[0] : 0.0f;
-    const float heroY = Hero ? AsObject(Hero)->Position[1] : 0.0f;
-    const LightingProfiles::Look& lightLook =
-        LightingProfiles::Current(worldId, HeroTile, (int)(heroX * 0.01f), (int)(heroY * 0.01f));
     const float effectTime = (float)(std::fmod((double)WorldTime, 3600000.0) / 1000.0);
     const int dynamicLights = gUserSettings.GetDynamicLights();
     const int lightMode = dynamicLights == 2 ? 1 : 0;
     const bool underwater = gUserSettings.GetUnderwater() > 0 && lightLook.underwater > 0.5f;
-    const bool sky = gUserSettings.GetSky() && gCamera3D.ShowsHorizon() && lightLook.sky > 0.5f;
     Gfx::SetSceneEffects(dynamicLights > 0 || underwater || sky);
     // DESVIACION: sombras proyectadas (opción). Lo que se dibuja hasta
     // EndShadowScene proyecta y recibe sombra; centradas en el héroe.
@@ -660,19 +672,15 @@ void Render_Scene3D(void)
         const float scale = gUserSettings.DrawDistanceScale();
         // En primera persona arranca antes: a 15 casillas aparecen de golpe los
         // monstruos que manda el server.
-        const float eyes = FirstPerson::Weight(), outside = gCamera3D.HorizonWeight();
-        const float start = CameraViewFar / scale * (0.5f - 0.2f * eyes), amount = eyes > outside ? eyes : outside;
+        const float start = CameraViewFar / scale * (0.5f - 0.2f * eyes);
         if (worldId == 7) {
-            const float water[3] = {0.02f, 0.16f, 0.24f};
+            // El agua oscurece todo desde cerca, pero de afuera recién detrás del héroe.
             // Azul (el que menos se absorbe, x1.2) al 10 % en el borde.
-            Gfx::Atmosphere(2, water, 1.9f / (end - 300.0f) * amount, 300.0f);
+            const float from = start + (300.0f - start) * eyes;
+            Gfx::Atmosphere(2, haze, 1.9f / (end - from) * horizon, from);
         } else {
-            // El color de fondo del mapa (la niebla del server no está activa acá);
-            // con cielo, el del horizonte, así el terreno lejano se funde con él.
-            float background[3] = {cr, cg, cb};
-            if (sky) std::memcpy(background, lightLook.horizon, sizeof(background));
             // exp(-x^2): x = 2 (2 %) en el borde.
-            Gfx::Atmosphere(1, background, 2.0f / (end - start) * amount, start);
+            Gfx::Atmosphere(1, haze, 2.0f / (end - start) * horizon, start);
         }
     }
     if (sky) {
@@ -685,6 +693,7 @@ void Render_Scene3D(void)
         skyLook.clouds = lightLook.clouds;
         skyLook.rain = lightLook.rain;
         skyLook.time = effectTime;
+        skyLook.weight = horizon;
         Gfx::Sky(skyLook);
     }
     Gfx::EndShadowScene();                       // los sprites no usan la vista de la cámara

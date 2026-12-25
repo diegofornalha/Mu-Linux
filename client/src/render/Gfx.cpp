@@ -479,7 +479,7 @@ void Lighting(const SceneLight& light) {
 void Sky(const SkyLook& sky) {
     if (!shadowScene) return;
     const float params[16] = {
-        sky.horizon[0], sky.horizon[1], sky.horizon[2], 1.0f,
+        sky.horizon[0], sky.horizon[1], sky.horizon[2], sky.weight,
         sky.zenith[0], sky.zenith[1], sky.zenith[2], sky.clouds,
         sky.sunDirection[0], sky.sunDirection[1], sky.sunDirection[2], sky.rain,
         sky.sunColor[0], sky.sunColor[1], sky.sunColor[2], sky.time,

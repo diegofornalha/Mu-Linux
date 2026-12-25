@@ -220,6 +220,7 @@ void Lighting(const SceneLight& light);
 struct SkyLook {
     float horizon[3], zenith[3], sunColor[3], sunDirection[3];
     float clouds, rain, time;
+    float weight;                // 0..1: cuánto tapa el fondo
 };
 void Sky(const SkyLook& sky);
 // Efectos sobre la imagen 3D, antes del PostProcess del cuadro.

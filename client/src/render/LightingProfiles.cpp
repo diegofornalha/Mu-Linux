@@ -92,9 +92,10 @@ Look Default(int map)
         l.shadowSoftness = 1.6f;
         return l;
     }
-    case MAP_ICARUS: {     // cielo abierto
-        const float h[3] = {0.74f, 0.84f, 0.96f}, z[3] = {0.22f, 0.42f, 0.76f}, s[3] = {1.0f, 0.95f, 0.85f};
-        return Sky(h, z, s, 0.3f);
+    case MAP_ICARUS: {     // no tiene suelo: el cielo es su fondo azul, con nubes translúcidas
+        Look l;
+        l.sky = 0.0f;
+        return l;
     }
     default:
         if (IsBloodCastleMap(map)) {   // noche; la estatua es una zona interior
