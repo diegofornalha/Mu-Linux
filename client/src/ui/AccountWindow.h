@@ -7,6 +7,10 @@
 // cambiarla.  Al crear la cuenta se elige la protección: ninguna, una
 // contraseña secundaria o una app autenticadora (se muestra el QR).
 //
+// DESVIACION: en este server la protección no se ofrece (OffersSecondary, en
+// AccountWindow.cpp).  La cuenta se crea sin ella, cambiar la contraseña no la
+// pide, y quien se la olvidó tiene que hablar con el administrador.
+//
 // Dentro del juego, la primera acción protegida de la sesión (borrar un
 // personaje, el baúl, comerciar, vender, tirar ítems, el guild) hace que el
 // server pida la secundaria: la misma ventana, con un solo campo.

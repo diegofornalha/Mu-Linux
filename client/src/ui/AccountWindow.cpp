@@ -68,6 +68,10 @@ constexpr ClientTextId LoginButtonText[LoginButtons] = {
 };
 constexpr int HoverTexture = 0xD;      // el resaltado del botón de entrar
 
+// DESVIACION: la contraseña secundaria y la app no se ofrecen.  Si el server la
+// pide igual (una cuenta que todavía la tenga), el pedido en el juego sigue.
+constexpr bool OffersSecondary = false;
+
 Mode s_Mode = Mode::Closed;
 bool s_InGame = false;                 // abierta por el pedido del server, no desde el login
 std::vector<Field> s_Fields;
@@ -134,6 +138,12 @@ void SetStatus(ClientTextId id, bool ok = false)
     s_StatusOk = ok;
 }
 
+// La ventana sólo muestra un aviso, con un único botón que la cierra.
+bool OnlyNotice()
+{
+    return s_Mode == Mode::Done || (s_Mode == Mode::Lost && !OffersSecondary);
+}
+
 bool HasSecondaryField()
 {
     return s_Mode == Mode::Register && s_Protection == 1;
@@ -159,6 +169,7 @@ void BuildFields()
         if (s_Protection == 1) add(ClientTextId::AccSecondary, Kind::Secondary);
         break;
     case Mode::Lost:
+        if (!OffersSecondary) break;             // sin la secundaria, sólo el aviso
         add(ClientTextId::AccAccount, Kind::Account);
         add(ClientTextId::AccSecondaryOrCode, Kind::Secondary);
         add(ClientTextId::AccNewPassword, Kind::Password);
@@ -169,7 +180,7 @@ void BuildFields()
         add(ClientTextId::AccCurrentPassword, Kind::Password);
         add(ClientTextId::AccNewPassword, Kind::Password);
         add(ClientTextId::AccNewPasswordAgain, Kind::Password);
-        add(ClientTextId::AccSecondaryOrCode, Kind::Secondary);
+        if (OffersSecondary) add(ClientTextId::AccSecondaryOrCode, Kind::Secondary);
         break;
     case Mode::App:
         add(ClientTextId::AccAppCode, Kind::Code);
@@ -231,11 +242,11 @@ Layout MakeLayout()
     l.fieldsY = at;
     // En el alta la protección va antes del campo de la secundaria.
     int rows = (int)s_Fields.size();
-    if (s_Mode == Mode::Register) {
+    if (s_Mode == Mode::Register && OffersSecondary) {
         const int before = 3;
         l.protectionY = at + before * FieldStep;
         at = l.protectionY + FieldStep + (rows - before) * FieldStep;
-    } else if (s_Mode != Mode::Done) {
+    } else if (!OnlyNotice()) {
         at += rows * FieldStep;
     } else {
         at += 30;
@@ -271,10 +282,10 @@ Ui::Rect ProtectionButton(const Layout& l, int index)
 Ui::Rect ActionButton(const Layout& l, int index)   // 0 cancelar/volver, 1 aceptar
 {
     if (LoginSkin()) {
-        if (s_Mode == Mode::Done) index = 1;
+        if (OnlyNotice()) index = 1;
         return { l.x + 43 + index * 100, l.y + l.buttonsY, 70, 20 };
     }
-    if (s_Mode == Mode::Done) return { l.x + (W() - ButtonWidth) / 2, l.y + l.buttonsY, ButtonWidth, ButtonHeight };
+    if (OnlyNotice()) return { l.x + (W() - ButtonWidth) / 2, l.y + l.buttonsY, ButtonWidth, ButtonHeight };
     const int gap = 16;
     const int left = l.x + (W() - 2 * ButtonWidth - gap) / 2;
     return { left + index * (ButtonWidth + gap), l.y + l.buttonsY, ButtonWidth, ButtonHeight };
@@ -345,7 +356,7 @@ const std::string& FieldText(ClientTextId label)
 void Submit()
 {
     if (s_Waiting) return;
-    if (s_Mode == Mode::Done) { Close(); return; }
+    if (OnlyNotice()) { Close(); return; }
 
     const std::string& account = FieldText(ClientTextId::AccAccount);
     switch (s_Mode) {
@@ -496,7 +507,7 @@ void Click(const Layout& l)
     for (int i = 0; i < (int)s_Fields.size(); i++) {
         if (Inside(l.x + FX(), FieldY(l, i) + 12, FW(), FieldHeight)) { s_Focus = i; return; }
     }
-    if (s_Mode == Mode::Register && !s_Waiting) {
+    if (s_Mode == Mode::Register && OffersSecondary && !s_Waiting) {
         for (int i = 0; i < 3; i++) {
             const Ui::Rect r = ProtectionButton(l, i);
             if (!r.Contains((int)MouseX, (int)MouseY)) continue;
@@ -506,7 +517,7 @@ void Click(const Layout& l)
             return;
         }
     }
-    if (s_Mode == Mode::Done) {
+    if (OnlyNotice()) {
         if (ActionButton(l, 0).Contains((int)MouseX, (int)MouseY)) { PlayBuffer(25, 0, 0); Close(); }
         return;
     }
@@ -702,6 +713,9 @@ void Render()
     if (s_Mode == Mode::Done) {
         m_dwTextColor = 0xFF80FF80u;
         Centered(x, y + l.fieldsY + 6, s_Status != ClientTextId::Count ? Text(s_Status) : "", W());
+    } else if (OnlyNotice()) {
+        m_dwTextColor = 0xFFFFFFFFu;
+        Centered(x, y + l.fieldsY + 6, Text(ClientTextId::AccAskAdmin), W());
     }
 
     // Los campos.
@@ -719,7 +733,7 @@ void Render()
     }
 
     // Protección de la cuenta nueva.
-    if (s_Mode == Mode::Register) {
+    if (s_Mode == Mode::Register && OffersSecondary) {
         m_dwTextColor = 0xFFD2E6FFu;
         LeftText(x + FX(), y + l.protectionY, Text(ClientTextId::AccProtection));
         static const ClientTextId kText[3] = { ClientTextId::AccNone, ClientTextId::AccPassword, ClientTextId::AccApp };
@@ -727,12 +741,12 @@ void Render()
     }
 
     // El estado del pedido.
-    if (s_Mode != Mode::Done && s_Status != ClientTextId::Count) {
+    if (!OnlyNotice() && s_Status != ClientTextId::Count) {
         m_dwTextColor = s_StatusOk ? 0xFF80FF80u : 0xFF5050FFu;
         Centered(x, y + l.statusY, Text(s_Status), W());
     }
 
-    if (s_Mode == Mode::Done) {
+    if (OnlyNotice()) {
         Button(ActionButton(l, 0), Text(ClientTextId::AccOk));
     } else {
         Button(ActionButton(l, 0), Text(s_Mode == Mode::App ? ClientTextId::AccBack : ClientTextId::AccCancel));

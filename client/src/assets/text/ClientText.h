@@ -178,6 +178,8 @@ enum class ClientTextId {
     MapDuelArena,
     // Botón del login que vuelve a la lista de servers.
     AccServerList,
+    // "Olvidé la clave" sin contraseña secundaria: la cambia el administrador.
+    AccAskAdmin,
     // Opciones > Visión y teclado, la cámara y el aviso de los controles nuevos.
     OptionsView,
     CameraView,
