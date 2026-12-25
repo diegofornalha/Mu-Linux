@@ -215,3 +215,4 @@ tests/MonsterViewportPointer.py --generator Ninja
 tests/WalkDirection.py --generator Ninja
 tests/DirectWalk.py --generator Ninja
 tests/CameraView.py --generator Ninja
+tests/FirstPerson.py --generator Ninja

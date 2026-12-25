@@ -47,6 +47,7 @@ int EditFlag, Attacking = -1, SelectedCharacter = -1, currentMap;
 bool skillActive;
 struct { int GetCurrentMap() const { return currentMap; } } gMapManager;
 namespace SkillToggle { bool IsActive() { return skillActive; } }
+namespace FirstPerson { float ControlYaw() { return CameraAngle[2]; } }
 double realTime;
 namespace Platform { struct Clock { DWORD Ticks() const { return (DWORD)realTime; } }; Clock& GetTimer() { static Clock clock; return clock; } }
 

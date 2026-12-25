@@ -138,6 +138,7 @@ void CUserSettings::Load(const char* iniPath)
     m_ControlMode = ReadOption(Opt::kControlMode, iniPath);
     Platform::GetInput().SetGamepadEnabled(GetEffectiveControlMode() != CONTROL_CLASSIC);
     m_WalkMode = ReadOption(Opt::kWalkMode, iniPath);
+    m_LookSpeed = ReadOption(Opt::kLookSpeed, iniPath);
     m_ControlsNoticeShown = ReadOption(Opt::kControlsNotice, iniPath) != 0;
     m_CameraView = ReadOption(Opt::kCameraView, iniPath);
     m_CameraZoom = ReadOption(Opt::kCameraZoom, iniPath);
@@ -352,6 +353,13 @@ void CUserSettings::SetWalkMode(int mode)
     if (!Opt::InRange(Opt::kWalkMode, mode)) return;
     m_WalkMode = mode;
     SaveInt(Opt::kWalkMode.section, Opt::kWalkMode.key, mode);
+}
+
+void CUserSettings::SetLookSpeed(int speed)
+{
+    if (!Opt::InRange(Opt::kLookSpeed, speed)) return;
+    m_LookSpeed = speed;
+    SaveInt(Opt::kLookSpeed.section, Opt::kLookSpeed.key, speed);
 }
 
 void CUserSettings::SetControlsNoticeShown()

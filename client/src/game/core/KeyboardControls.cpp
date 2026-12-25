@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "game/core/KeyboardControls.h"
+#include "render/FirstPerson.h"
 #include "app/config/UserSettings.h"
 #include "app/core/Window.h"
 #include "assets/text/ClientText.h"
@@ -46,7 +47,7 @@ bool KeyboardControls::Enabled()
 
 bool KeyboardControls::GroundClickWalks()
 {
-    return !Enabled() || gUserSettings.GetWalkMode() != WALK_KEYBOARD;
+    return !Enabled() || (gUserSettings.GetWalkMode() != WALK_KEYBOARD && !FirstPerson::Showing());
 }
 
 void KeyboardControls::Notice()
@@ -80,8 +81,10 @@ KeyboardControls::State KeyboardControls::Read(bool blocked)
 
     // Se leen siempre, también con el chat abierto: una letra escrita no debe
     // quedar pendiente hasta cerrarlo.
+    const bool sides = !FirstPerson::Showing();
     const bool now[4] = {
-        Key('W') | Key(VK_UP), Key('S') | Key(VK_DOWN), Key('A') | Key(VK_LEFT), Key('D') | Key(VK_RIGHT) };
+        Key('W') | Key(VK_UP), Key('S') | Key(VK_DOWN),
+        Key('A') | (Key(VK_LEFT) & sides), Key('D') | (Key(VK_RIGHT) & sides) };
     const bool attack = Key('F'), skill = Key('T');
     bool any = false;
     for (int i = 0; i < 4; ++i) {

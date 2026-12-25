@@ -11,6 +11,7 @@
 #include <array>
 #include "assets/data/ContentCatalog.h"
 #include "game/item/Skins.h"
+#include "render/FirstPerson.h"
 #include "app/config/UserSettings.h"
 #include "globals.h"
 #include "functions.h"
@@ -639,7 +640,8 @@ void __cdecl FUN_004fdc00(OBJECT* object)
     {
       goto LABEL_22;
     }
-    if ( gMapManager.Current().IsIndoor(HeroTile) )
+    // DESVIACION: desde los ojos del héroe el techo no estorba, y sin él se ve el cielo.
+    if ( gMapManager.Current().IsIndoor(HeroTile) && !FirstPerson::Inside() )
     {
       *(DWORD *)&((OBJECT*)(uintptr_t)(o))->AlphaTarget = 0;
     }
@@ -653,7 +655,7 @@ void __cdecl FUN_004fdc00(OBJECT* object)
     v4 = *(WORD *)(o + 2);
     if ( v4 == 81 || v4 == 82 || v4 == 96 || v4 == 98 || v4 == 99 )
     {
-      if ( gMapManager.Current().IsIndoor(HeroTile) )
+      if ( gMapManager.Current().IsIndoor(HeroTile) && !FirstPerson::Inside() )
       {
         *(DWORD *)&((OBJECT*)(uintptr_t)(o))->AlphaTarget = 0;
       }

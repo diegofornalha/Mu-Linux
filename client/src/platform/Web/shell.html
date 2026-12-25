@@ -426,8 +426,11 @@ const OPTIONS = [
     [3, 'Toque e joystick']] },
   { label: 'Andar com', section: 'Input', key: 'WalkMode', def: 0, choices: [
     [0, 'Mouse e teclado (WASD)'], [1, 'Só teclado (WASD)'], [2, 'Só mouse']] },
+  // A primeira pessoa precisa do mouse ou do teclado.
   { label: 'Visão', section: 'Camera', key: 'View', def: 0, choices: [
-    [0, 'Normal'], [1, 'Perto'], [2, 'Longe']] },
+    [0, 'Normal'], [1, 'Perto'], [2, 'Longe'], ...(isTouchClient() ? [] : [[3, '1ª pessoa']])] },
+  { label: 'Velocidade da mira', section: 'Input', key: 'LookSpeed', def: 5,
+    choices: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, String(n)]) },
   { title: 'Conta' },
   { label: 'Usuário', section: 'User', key: 'Username', text: true, max: 10 },
   { title: 'Som' },

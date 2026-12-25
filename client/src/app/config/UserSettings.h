@@ -21,8 +21,8 @@
 //             DeleteHealthBar DeleteInterface DeleteWeather DeleteGlow
 //             (0|1, ver eAntilag)
 //   [MiniMap] Alpha=3..10  ZoomLevel=0..6  (UI/MiniMap.cpp)
-//   [Input]   ControlMode=0..3  WalkMode=0..2
-//   [Camera]  View=0..2  Zoom=40..170  (render/CameraView.h)
+//   [Input]   ControlMode=0..3  WalkMode=0..2  LookSpeed=1..9
+//   [Camera]  View=0..3  Zoom=40..170  (render/CameraView.h)
 
 #include "stdafx.h"
 
@@ -199,6 +199,9 @@ public:
     // game/core/KeyboardControls.h).
     int GetWalkMode() const { return m_WalkMode; }
     void SetWalkMode(int mode);
+    // DESVIACION: velocidad con que gira la vista en primera persona, 1..9.
+    int GetLookSpeed() const { return m_LookSpeed; }
+    void SetLookSpeed(int speed);
     // El aviso de los controles nuevos se muestra una sola vez.
     bool GetControlsNoticeShown() const { return m_ControlsNoticeShown; }
     void SetControlsNoticeShown();
@@ -294,6 +297,7 @@ private:
     bool m_MountAsPet = true;
     int m_ControlMode = 0;
     int m_WalkMode = WALK_MOUSE_AND_KEYBOARD;
+    int m_LookSpeed = 5;
     bool m_ControlsNoticeShown = false;
     int m_CameraView = 0, m_CameraZoom = 100;
     int m_Underwater = 2;

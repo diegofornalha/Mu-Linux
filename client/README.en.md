@@ -398,7 +398,8 @@ there either, the binary's default. What was applied is logged to `debug.log`
 | `[Sound] EnableMusic` | `0` (off) | The repo's `Config.ini` ships it as `1`. The login theme is `Data\Music\MuTheme.mp3`, which the pack does not include (as in the original). |
 | `[Sound] SoundLevel`, `MusicLevel` | — (deviation) | Volume from `0` (muted) to `9` (original volume); like the DLL, each level is 6.25 dB. |
 | `[Input] WalkMode` | `0` (deviation) | `0` = walk with the mouse and the keyboard (WASD or arrows), `1` = keyboard only, `2` = mouse only, like the original. Also in Options → View and keyboard. |
-| `[Camera] View`, `Zoom` | `0`, `100` (deviation) | Camera view (`0` = normal, `1` = close, `2` = far) and distance in % of the normal one (`40` to `170`). Changed with **Z**, the mouse wheel or Options → View and keyboard. |
+| `[Input] LookSpeed` | `5` (deviation) | How much the mouse turns the view in first person, from `1` to `9`. Also in Options → View and keyboard. |
+| `[Camera] View`, `Zoom` | `0`, `100` (deviation) | Camera view (`0` = normal, `1` = close, `2` = far, `3` = first person) and distance in % of the normal one (`40` to `170`). Changed with **Z**, the mouse wheel or Options → View and keyboard. |
 | `[User] Username` | — | Prefills the login username field. |
 | `[Language] LangSelection` | — (`Text.bmd`, which here is the Spanish variant) | Interface language: `Eng`, `Spn` or `Por`. Picks among the `Text_*.bmd` and `Dialog_*.bmd` in `Data/Local/`, and is the language the client asks the server for item, monster and skill names; see [Text, languages and Unicode](#text-languages-and-unicode). It is also the launcher language (Spanish when unset). |
 | `[MiniMap] Alpha`, `ZoomLevel` | `10`, `0` | Minimap transparency (`3` to `10`) and zoom (`0` to `6`). |
@@ -413,7 +414,8 @@ there either, the binary's default. What was applied is logged to `debug.log`
 | **W A S D** or arrows | Walk towards that side of the screen. With **Shift** the hero stays in place |
 | **F** / **T** (hold) | Normal hit / selected skill on the nearest monster |
 | **R** | The second potion, which is on **W** in the original. With `WalkMode=2` it goes back to **W** |
-| **Z** | Changes the view: normal, close, far |
+| **Z** | Changes the view: normal, close, first person, far |
+| Mouse, in first person | Turns the view, with the crosshair in the center. **←** and **→** turn it too; **Esc**, a window or the chat free the cursor, and a click on the world looks around again |
 | Mouse wheel | Moves the camera closer or farther; over the chat, scrolls it |
 | **F10** / **F11** | Turns on the 3D camera / puts it back to normal |
 | **F12** | Shows or hides the FPS |

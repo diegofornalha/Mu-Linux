@@ -24,6 +24,7 @@
 #include "game/entity/EntityName.h"
 #include "ui/ChatTypes.h"
 #include "render/Gfx.h"
+#include "render/FirstPerson.h"
 #include "platform/Text.h"
 #include "ui/MiniMap.h"
 #include "game/core/KeyboardControls.h"
@@ -301,6 +302,8 @@ void RenderBooleans_(void)
             // Ajustarla entera no alcanza: varias colapsarían en la misma fila, así
             // que se oculta apenas deja de entrar en pantalla.
             if (c->Owner && !c->Owner->Object.Visible) continue;
+            // DESVIACION: en primera persona la del héroe quedaría sobre la cámara.
+            if (c->Owner && (void*)c->Owner == (void*)Hero && FirstPerson::Inside()) continue;
             const int boxW = 640 * c->Width / (int)gWindow.GetWidth();
             const int boxH = 480 * c->Height / (int)gWindow.GetHeight();
             const int marginX = 640 * gWindow.GetUiOffsetX() / (int)gWindow.GetWidth();

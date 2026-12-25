@@ -8,6 +8,7 @@
 
 #include "stdafx.h"
 #include "game/core/RenderInterpolation.h"
+#include "render/FirstPerson.h"
 #include "app/config/UserSettings.h"
 #include <algorithm>
 
@@ -73,6 +74,11 @@ void __cdecl Render_DrawSpritePool(void)
     char *pcVar2 = reinterpret_cast<char*>(Sprites);
     for (int i = 0; i < kSpritePoolSize; ++i, pcVar2 += OBJECT_STRIDE) {
         if (*pcVar2 != '\0') {
+            // DESVIACION: los brillos del equipo del héroe no se ven desde sus ojos.
+            if (FirstPerson::HidesGlow(*(void **)(pcVar2 + 0xfc), (const float *)(pcVar2 + 0x10))) {
+                *pcVar2 = 0;
+                continue;
+            }
             int blend = *(int*)(pcVar2 + 4);
             if (blend == 0) { run[runCount++] = pcVar2; continue; }
             flushRun();

@@ -19,6 +19,7 @@
 #include "assets/model/Model_CustomAnim.h"
 #include "audio/EmoteSound.h"
 #include "game/core/WalkDirection.h"
+#include "render/FirstPerson.h"
 #include <cstdio>
 #include <cstdlib>
 
@@ -94,10 +95,10 @@ static void Gesture(int action, BYTE actionType)
 constexpr int kCustomActionCode = 137;   // 137..255: alcanza para 119 emotes (byte de accion)
 
 // Direccion a la que mira el heroe para un emote lanzado desde el menu: de frente a la
-// camara, o sea hacia abajo de la pantalla.
+// camara, o sea hacia abajo de la pantalla.  En primera persona, a quien tiene adelante.
 static float FrontFacing()
 {
-    return WalkDirection::OnScreen(0.0f, 1.0f, CameraAngle[2]);
+    return WalkDirection::OnScreen(0.0f, FirstPerson::Showing() ? -1.0f : 1.0f, FirstPerson::ControlYaw());
 }
 
 // Lanza el emote propio `n` (0..CustomAnim_Count()-1). Devuelve false si no se puede

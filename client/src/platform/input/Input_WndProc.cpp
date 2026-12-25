@@ -10,6 +10,7 @@
 #include "render/text/TextCore.h"
 #include "platform/Text.h"
 #include "render/Camera3D.h"
+#include "render/FirstPerson.h"
 #include "platform/input/Input.h"
 
 // Helper de src/ui/Chat_InputTick.cpp — envía una línea de chat
@@ -71,7 +72,18 @@ static bool Input_AppendCharacter(DWORD slot, uint32_t c);
 
 void Input_OnEvent(const Platform::InputEvent& event)
 {
-    switch (event.type)
+    // DESVIACION: en primera persona dos golpes seguidos son dos clicks, y el click
+    // que vuelve a tomar el mouse no llega al juego (FirstPerson.h).
+    static bool s_leftTaken = false, s_rightTaken = false;
+    Platform::InputEventType type = event.type;
+    if (type == Platform::InputEventType::LeftDoubleClick && (FirstPerson::Aiming() || FirstPerson::WaitsClick()))
+        type = Platform::InputEventType::LeftDown;
+    if (type == Platform::InputEventType::LeftDown && (s_leftTaken = FirstPerson::TakesClick())) return;
+    if (type == Platform::InputEventType::RightDown && (s_rightTaken = FirstPerson::TakesClick())) return;
+    if (type == Platform::InputEventType::LeftUp && s_leftTaken) { s_leftTaken = false; return; }
+    if (type == Platform::InputEventType::RightUp && s_rightTaken) { s_rightTaken = false; return; }
+
+    switch (type)
     {
     case Platform::InputEventType::MouseMove:     // 0x200
         // g_MouseX = LOWORD(lParam) * 640 / g_ScreenW  → MouseX

@@ -403,7 +403,8 @@ está ahí, el default del binario. Lo que se aplicó queda en `debug.log` (lín
 | `[Sound] EnableMusic` | `0` (apagada) | El `Config.ini` del repo la trae en `1`. El tema del login es `Data\Music\MuTheme.mp3`, que el pack no trae (como en el original). |
 | `[Sound] SoundLevel`, `MusicLevel` | — (desviación) | Volumen de `0` (mudo) a `9` (volumen original); como en el DLL, cada nivel son 6,25 dB. |
 | `[Input] WalkMode` | `0` (desviación) | `0` = se camina con el mouse y con el teclado (WASD o flechas), `1` = sólo teclado, `2` = sólo mouse, como el original. También en Opciones → Vista y teclado. |
-| `[Camera] View`, `Zoom` | `0`, `100` (desviación) | Vista de la cámara (`0` = normal, `1` = cerca, `2` = lejos) y distancia en % de la normal (`40` a `170`). Se cambian con **Z**, con la rueda del mouse o en Opciones → Vista y teclado. |
+| `[Input] LookSpeed` | `5` (desviación) | Cuánto gira la vista con el mouse en primera persona, de `1` a `9`. También en Opciones → Vista y teclado. |
+| `[Camera] View`, `Zoom` | `0`, `100` (desviación) | Vista de la cámara (`0` = normal, `1` = cerca, `2` = lejos, `3` = primera persona) y distancia en % de la normal (`40` a `170`). Se cambian con **Z**, con la rueda del mouse o en Opciones → Vista y teclado. |
 | `[User] Username` | — | Precarga el campo de usuario del login. |
 | `[Language] LangSelection` | — (`Text.bmd`, que acá es la variante en español) | Idioma de la interfaz: `Eng`, `Spn` o `Por`. Elige entre los `Text_*.bmd` y `Dialog_*.bmd` de `Data/Local/` y es el idioma que el cliente le pide al server para los nombres de items, monstruos y skills; ver [Textos, idiomas y Unicode](#textos-idiomas-y-unicode). También es el idioma del launcher (sin valor, castellano). |
 | `[MiniMap] Alpha`, `ZoomLevel` | `10`, `0` | Transparencia (`3` a `10`) y zoom (`0` a `6`) del minimapa. |
@@ -418,7 +419,8 @@ está ahí, el default del binario. Lo que se aplicó queda en `debug.log` (lín
 | **W A S D** o flechas | Caminan hacia ese lado de la pantalla. Con **Shift** el héroe se queda en su lugar |
 | **F** / **T** (sostener) | Golpe normal / skill elegido al monstruo más cercano |
 | **R** | La segunda poción, que en el original va en la **W**. Con `WalkMode=2` vuelve a la **W** |
-| **Z** | Cambia la vista: normal, cerca, lejos |
+| **Z** | Cambia la vista: normal, cerca, primera persona, lejos |
+| Mouse, en primera persona | Gira la vista, con la mira en el centro. **←** y **→** también giran; **Esc**, una ventana o el chat sueltan el cursor, y un click en el mundo vuelve a mirar |
 | Rueda del mouse | Acerca y aleja la cámara; sobre el chat, lo mueve |
 | **F10** / **F11** | Activa la cámara 3D / la vuelve a la normal |
 | **F12** | Muestra u oculta los FPS |

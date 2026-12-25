@@ -135,6 +135,8 @@ void Hash(const void* memory, std::size_t size) {
 }
 void Event(unsigned kind) { ++events; Hash(&kind, sizeof(kind)); }
 template<class Owner> void PlayBuffer(int id, Owner, int) { Event(1000 + id); }
+// Sólo en primera persona los techos se quedan puestos.
+namespace FirstPerson { bool Inside() { return false; } }
 // Agua mejorada apagada: el tick tiene que dar lo mismo que sin ella.
 namespace Gfx {
 bool WaterEnabled() { return false; }

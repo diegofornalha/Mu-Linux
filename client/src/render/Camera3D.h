@@ -7,15 +7,19 @@
 // inclina (vertical), y la rueda cambia el FOV.  MoveMainCamera toma de acá
 // el FOV, la inclinación, la altura y el alcance.
 //
-// DESVIACION: vistas (CameraView.h).  Z pasa a la siguiente (normal, cerca y
-// lejos) y la rueda acerca o aleja de a poco; se guarda en Config.ini.  Se suman
-// a la cámara de arriba, esté o no girada.
+// DESVIACION: vistas (CameraView.h).  Z pasa a la siguiente (normal, cerca, primera
+// persona y lejos) y la rueda acerca o aleja de a poco; se guarda en Config.ini.  Se
+// suman a la cámara de arriba, esté o no girada.  La primera persona (FirstPerson.h)
+// parte de ella y al salir vuelve a donde estaba.
 
 #include "render/CameraView.h"
 
 class CCamera3D {
 public:
     bool IsEnabled() const { return m_Enabled; }
+    // Se ve el horizonte: con F10 girada o en primera persona.  Llevan cielo, niebla
+    // de distancia y el recorte amplio.
+    bool ShowsHorizon() const;
     void Toggle();
     void Restore();
 
@@ -35,6 +39,7 @@ public:
     int  GetView();
     void SetView(int view);
     void NextView();                    // tecla Z, con aviso en pantalla
+    bool FirstPersonChosen();           // nunca con la interfaz táctil
     void WheelView(int notches);
     // Un paso de la transición y lo que se suma a la cámara.  Lo llama
     // MoveMainCamera, una vez por paso de simulación.
@@ -54,6 +59,7 @@ private:
     float m_Zoom     = 0.0f;    // el de ahora; 0: todavía no se leyó Config.ini
     float m_ZoomGoal = 0.0f;
     bool  m_ZoomByWheel = false;
+    bool  m_First    = false;   // primera persona; m_Zoom sigue siendo el de afuera
 };
 
 extern CCamera3D gCamera3D;

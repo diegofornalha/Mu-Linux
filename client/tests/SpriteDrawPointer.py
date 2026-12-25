@@ -32,6 +32,8 @@ struct Settings { bool GetAntilag(int id) { Require(id==ANTILAG_STATIC_EFFECTS);
 struct Event { int kind,type; std::uint32_t width,height,rotation; std::vector<BYTE> data; };
 std::vector<Event> events;
 std::uint32_t Bits(float value) { std::uint32_t bits; std::memcpy(&bits,&value,4); return bits; }
+// Sólo en primera persona se ocultan los del héroe (tests/FirstPerson.py).
+namespace FirstPerson { bool HidesGlow(const void*, const float*) { return false; } }
 void GL_SetBlendAdditive() { events.push_back({0,0,0,0,0,{}}); }
 void GL_SetBlendSrcAlpha() { events.push_back({1,0,0,0,0,{}}); }
 void GL_SetBlendSrcOver(char mode) { Require(mode==1); events.push_back({2,0,0,0,0,{}}); }

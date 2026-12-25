@@ -14,6 +14,7 @@ struct Draw{float position[3],color[3],alpha,scale;int value;};std::vector<Draw>
 void RenderSnapshots_NewDamagePoint(int slot){++created;lastSlot=slot;++pointGeneration[slot];}
 void EnableAlphaTest(bool value){Require(value);++alphaCalls;}void GL_DisableDepthTest(){++depthCalls;}
 float RenderInterpolation_Alpha(){return interpolation;}
+namespace FirstPerson{bool PlaceOwnNumber(float*){return false;}}
 bool RenderSnapshots_DamagePoint(int slot,RenderPosePair& pair){++snapshotCalls;if(slot%2)return false;pair.current.position[0]=1000.f+slot;pair.current.position[1]=2000;pair.current.position[2]=3000;pair.current.scale=9;pair.current.alpha=.7f;return true;}
 RenderPose RenderSnapshots_Interpolate(const RenderPosePair& pair,float){return pair.current;}
 void RenderNumber(float* p,int value,float* color,float alpha,float scale){Draw d;std::memcpy(d.position,p,12);std::memcpy(d.color,color,12);d.alpha=alpha;d.scale=scale;d.value=value;draws.push_back(d);}

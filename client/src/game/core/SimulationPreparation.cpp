@@ -13,6 +13,7 @@
 #include "assets/data/ContentCatalog.h"
 #include "render/Terrain_Render.h"
 #include "render/Camera.h"
+#include "render/FirstPerson.h"
 #include "app/config/UserSettings.h"
 #include "game/core/MapManager.h"
 #include "render/EquipmentVisuals.h"
@@ -194,6 +195,7 @@ void Simulation_PrepareStep()
     Equipment_BeginStep();
     WorldEffects_BeginStep();
     MoltSilhouette_BeginStep();
+    if (SceneFlag != 5) FirstPerson::TickInput(true);   // fuera del mapa, suelta el mouse
     camera.valid=false;
     if (!SceneReady() || !CharactersClient || !Models) return;
     if (SceneFlag==4) SceneCharSelect_PrepareLighting();
@@ -268,6 +270,7 @@ void Simulation_BeginRender()
         ApplyPose(camera);
     { RenderProfile::InterpolationScope measured(RenderProfile::InterpolationWork::Apply);
       RenderInterpolation_Begin(TimeRemain); }
+    if (SceneFlag == 5) FirstPerson::ApplyLook();
     Sprite_ReplayStep();
 }
 

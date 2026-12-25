@@ -25,6 +25,7 @@ void Terrain_EndBatch();
 #include "game/item/RightClickMove.h"
 #include "app/config/UserSettings.h"
 #include "render/Camera3D.h"
+#include "render/FirstPerson.h"
 #include "game/core/MapManager.h"
 #include "structs.h"
 #include "globals.h"
@@ -184,6 +185,15 @@ void __cdecl RenderTerrain(char EditFlag) {
 // del frustum llevadas hasta donde dibuja la proyección (están al 90 % del
 // alcance, _DAT_005526e8, y la proyección llega al 140 %, _DAT_00552d34), más
 // 800 de margen. Cubre todo lo visible con cualquier inclinación.
+// El rectángulo de tiles que se recorre tiene que abarcar el cuadro entero.  Mismo
+// redondeo a bloques de 4 y límites que Camera_SetupFrustum.
+static DWORD TileBound(float tile, int extra)
+{
+    int t = (int)floorf(tile);
+    t = ((t + (t >> 31 & 3)) >> 2) * 4 + extra;
+    return (DWORD)(t < 0 ? 0 : t > 0xfb ? 0xfb : t);
+}
+
 static void CreateFrustrum2D_Footprint()
 {
     const float ax = FrustrumVertex, ay = DAT_07eab1b4;
@@ -205,21 +215,43 @@ static void CreateFrustrum2D_Footprint()
     FrustrumX[1] = maxX; FrustrumY[1] = maxY;
     FrustrumX[2] = maxX; FrustrumY[2] = minY;
     FrustrumX[3] = minX; FrustrumY[3] = minY;
-    // El rectángulo de tiles que se recorre tiene que abarcar el cuadro entero.
-    // Mismo redondeo a bloques de 4 y límites que Camera_SetupFrustum.
-    auto bound = [](float tile, int extra) {
-        int t = (int)floorf(tile);
-        t = ((t + (t >> 31 & 3)) >> 2) * 4 + extra;
-        return (DWORD)(t < 0 ? 0 : t > 0xfb ? 0xfb : t);
-    };
-    FrustrumBoundMinX_1 = bound(minX, -4); FrustrumBoundMaxX_1 = bound(maxX, 4);
-    FrustrumBoundMinY_1 = bound(minY, -4); FrustrumBoundMaxY_1 = bound(maxY, 4);
+    FrustrumBoundMinX_1 = TileBound(minX, -4); FrustrumBoundMaxX_1 = TileBound(maxX, 4);
+    FrustrumBoundMinY_1 = TileBound(minY, -4); FrustrumBoundMaxY_1 = TileBound(maxY, 4);
+}
+
+// DESVIACION: desde los ojos se ve un cono hacia adelante, y el rectángulo de arriba
+// encierra el triple.  El cuadro va de 800 detrás de la cámara hasta donde termina la
+// niebla, con el margen de siempre a los costados: alcanza para lo que se gire entre
+// dos pasos.  Mirando hacia abajo termina antes.
+static void CreateFrustrum2D_Eye()
+{
+    const float yaw = CameraAngle[2] * 0.017453292f, down = CameraAngle[0] + 90.0f;
+    const float aheadX = sinf(yaw), aheadY = cosf(yaw);       // la derecha es (aheadY, -aheadX)
+    const float topX = DAT_07eab1c8 - DAT_07eab1bc, topY = DAT_07eab1cc - DAT_07eab1c0, topZ = DAT_07eab1d0 - DAT_07eab1c4;
+    const float spread = sqrtf(topX * topX + topY * topY + topZ * topZ) * 0.5f / (CameraViewFar * 0.9f);
+    float reach = CameraViewFar * 0.85f + 400.0f;
+    if (down > 40.0f) reach = (std::min)(reach, 750.0f / tanf((down - 30.0f) * 0.017453292f));
+    const float behind = 800.0f, wide = reach * spread * 1.25f + 400.0f;
+    const float frontX = FrustrumVertex + aheadX * reach, frontY = DAT_07eab1b4 + aheadY * reach;
+    const float backX = FrustrumVertex - aheadX * behind, backY = DAT_07eab1b4 - aheadY * behind;
+    const float x[4] = { frontX - aheadY * wide, frontX + aheadY * wide, backX + aheadY * behind, backX - aheadY * behind };
+    const float y[4] = { frontY + aheadX * wide, frontY - aheadX * wide, backY - aheadX * behind, backY + aheadX * behind };
+    float minX = x[0], maxX = x[0], minY = y[0], maxY = y[0];
+    for (int i = 0; i < 4; ++i) {
+        FrustrumX[i] = x[i] * 0.01f;
+        FrustrumY[i] = y[i] * 0.01f;
+        minX = (std::min)(minX, x[i]); maxX = (std::max)(maxX, x[i]);
+        minY = (std::min)(minY, y[i]); maxY = (std::max)(maxY, y[i]);
+    }
+    FrustrumBoundMinX_1 = TileBound(minX * 0.01f, -4); FrustrumBoundMaxX_1 = TileBound(maxX * 0.01f, 4);
+    FrustrumBoundMinY_1 = TileBound(minY * 0.01f, -4); FrustrumBoundMaxY_1 = TileBound(maxY * 0.01f, 4);
 }
 
 static bool CreateFrustrum2D_FromFrustum(const float *ground)
 {
-    if (gCamera3D.IsEnabled()) {
-        CreateFrustrum2D_Footprint();
+    if (gCamera3D.ShowsHorizon()) {
+        if (FirstPerson::Weight() >= 1.0f) CreateFrustrum2D_Eye();
+        else CreateFrustrum2D_Footprint();
         return true;
     }
     const float apex[3] = { FrustrumVertex, DAT_07eab1b4, DAT_07eab1b8 };

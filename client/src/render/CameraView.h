@@ -1,30 +1,31 @@
 #pragma once
-// CameraView.h — cuentas de las vistas de la cámara (cerca, normal y lejos).  Sin
-// nada del juego: las prueba tests/CameraView.py.
+// CameraView.h — cuentas de las vistas de la cámara (cerca, normal, lejos y primera
+// persona).  Sin nada del juego: las prueba tests/CameraView.py.
 #include <cmath>
 
 namespace CameraView
 {
 // En el orden de [Camera] View (UserOptionTable::kCameraView).
-enum View { Normal = 0, Near, Far, Count };
+enum View { Normal = 0, Near, Far, First, Count };
 
-// La distancia de cada vista, en veces la normal, y hasta dónde llega la rueda.
-constexpr float Zooms[Count] = { 1.0f, 0.55f, 1.45f };
+// La distancia de cada vista, en veces la normal, y hasta dónde llega la rueda.  La
+// primera persona (FirstPerson.h) no tiene: al salir se vuelve a la que había.
+constexpr float Zooms[First] = { 1.0f, 0.55f, 1.45f };
 constexpr float MinZoom = 0.4f, MaxZoom = 1.7f;
 
 // La vista a la que se parece más una distancia elegida con la rueda.
 inline int Nearest(float zoom)
 {
     int best = Normal;
-    for (int view = Near; view < Count; ++view)
+    for (int view = Near; view < First; ++view)
         if (std::fabs(zoom - Zooms[view]) < std::fabs(zoom - Zooms[best])) best = view;
     return best;
 }
 
 // Cada toque de Z acerca un paso, y después de la más cercana va la más lejana.
-inline int Next(int view)
+inline int Next(int view, bool first)
 {
-    return view == Normal ? Near : view == Near ? Far : Normal;
+    return view == Normal ? Near : view == Near ? (first ? First : Far) : view == First ? Far : Normal;
 }
 
 // La rueda, en muescas (positivas: acercar).  Se detiene en la normal, para que se

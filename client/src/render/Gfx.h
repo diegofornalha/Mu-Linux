@@ -133,6 +133,9 @@ void SetMapObjects(bool active);
 // EndShadowScene: mode 0 nada, 1 bruma de distancia, 2 bajo el agua (absorbe
 // primero el rojo); start = distancia desde la que empieza.
 void SetDepthFog(bool enabled);
+// La primera persona la lleva siempre: tapa el borde de lo dibujado.  Se fija por
+// cuadro.
+void ForceDepthFog(bool wanted);
 bool DepthFog();
 void Atmosphere(int mode, const float color[3], float density, float start);
 // DESVIACION (prueba): mar con olas, Fresnel y brillo del sol sobre el plano

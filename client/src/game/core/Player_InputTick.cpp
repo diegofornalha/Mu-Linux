@@ -8,6 +8,8 @@
 #include "platform/IInput.h"
 #include "assets/data/ContentCatalog.h"
 #include "render/Camera3D.h"
+#include "render/FirstPerson.h"
+#include "render/FirstPersonLook.h"
 #include "ui/MiniMap.h"
 #include "game/core/AutoWalk.h"
 #include "game/core/DirectWalk.h"
@@ -497,6 +499,17 @@ static bool HUD_HotkeysBlocked(void)
         HUD_IsQuestPanelOpenRuntime();
 }
 
+// Algo abierto que se maneja con el cursor: en primera persona lo devuelve.
+static bool HUD_WantsCursor(void)
+{
+    int x, y, width, height;
+    return HUD_HotkeysBlocked() || HUD_IsAnyRightPanelOpen() || GoldInputEnable != 0
+        || ErrorMessage != MESSAGE_NONE || DAT_07eaa14c != 0        // un diálogo, el menú de Esc, un código
+        || DAT_07db870c != 0 || EmoteMenu::AnyOpen()                // lista de skills, gestos
+        || gMoveList.IsOpen() || gMiniMap.IsOpen() || SkinWindow::IsOpen() || AccountWindow::IsOpen()
+        || DuelWindow::Area(x, y, width, height);
+}
+
 static void HUD_HotkeyTick(void)
 {
     ClampChatModeIME("HKT_enter");
@@ -656,6 +669,7 @@ bool s_movePressed = false;             // en este tick se empezó a pedir una d
 bool s_stickHeld = false;
 bool s_padLeft = false, s_padRight = false;
 int  s_padTarget = -1;
+int  s_padAimed = -1;                   // ver PadControls_AimAt
 // Un objetivo que no se puede atacar (fuera de alcance y sin camino, o detrás
 // de una pared) no puede quedar elegido: con el mouse se clickea otro monstruo,
 // con el mando no hay cómo.  Si el héroe pasa un rato quieto con el botón
@@ -690,6 +704,14 @@ bool Pad_TargetValid(int index) {
 // y así un panel o un botón que tenga debajo no recibe el "click".  Sin nadie a
 // quien apuntar, el skill es el click derecho de siempre en el lugar del cursor.
 void Pad_PlaceCursor(bool acting, bool aimed) {
+    // En primera persona ya está en la mira, lejos de cualquier ventana.
+    if (FirstPerson::Aiming()) {
+        s_cursorPinned = false;
+        s_cursorIdle = true;
+        s_mouseX = s_idleX = MouseX;
+        s_mouseY = s_idleY = MouseY;
+        return;
+    }
     if (!s_cursorPinned || MouseX != s_pinX || MouseY != s_pinY) { s_mouseX = MouseX; s_mouseY = MouseY; }
     if (acting && !aimed && !s_cursorPinned) MouseOnWindow_Update();
     if (acting && (aimed || s_cursorPinned || MouseOnWindow)) {
@@ -714,6 +736,7 @@ void Pad_PlaceCursor(bool acting, bool aimed) {
 
 // Lee el mando y el teclado y los vuelca a los flags de mouse del juego.
 void Pad_Apply() {
+    FirstPerson::TickInput(HUD_WantsCursor());
     s_pad = Platform::GetInput().Pad();
     // DESVIACION: WASD, las flechas, F y T hacen lo mismo que el mando.  Un
     // diálogo cualquiera, también el menú de Esc, se queda con las teclas.
@@ -832,11 +855,47 @@ bool TouchControls_ConfirmPickup(const void* slot) {
     return second;
 }
 
+void PadControls_AimAt(int index) { s_padAimed = index; }
+
+// En primera persona no alcanza con el más cercano: manda el que está adelante, y más
+// si está en la mira.  Se cambia de monstruo sólo por uno claramente mejor: si no, el
+// que cruza por delante se llevaría los golpes.
+static int PadControls_TargetAhead(void) {
+    const CHARACTER* hero = AsCharacter(Hero);
+    const float yaw = FirstPerson::ControlYaw();
+    const auto cost = [&](int index) {
+        const CHARACTER* c = AsCharacter(CharactersClient + index * CHARACTER_STRIDE);
+        const float dx = (c->Object.Position[0] - hero->Object.Position[0]) * 0.01f;
+        const float dy = (c->Object.Position[1] - hero->Object.Position[1]) * 0.01f;
+        if (fabsf(dx) > PadTargetRange || fabsf(dy) > PadTargetRange) return -1.0f;
+        float value = FirstPersonLook::TargetCost(dx, dy, yaw);
+        if (value < 0.0f) return value;
+        if (index == s_padAimed) value *= 0.4f;
+        // Detrás de una pared, si no hay otro.
+        if (!Path_IsLineClear(hero->PositionX, hero->PositionY, c->PositionX, c->PositionY)) value += 5000.0f;
+        return value;
+    };
+    int best = -1;
+    float bestCost = 0.0f;
+    for (int i = 0; i < 400; ++i) {
+        if (!Pad_TargetValid(i)) continue;
+        const float value = cost(i);
+        if (value >= 0.0f && (best < 0 || value < bestCost)) { best = i; bestCost = value; }
+    }
+    const float current = Pad_TargetValid(s_padTarget) ? cost(s_padTarget) : -1.0f;
+    if (current < 0.0f || bestCost < current * 0.5f) {
+        s_padTarget = best;
+        s_padStall = 0;
+    }
+    return s_padTarget;
+}
+
 int PadControls_Target(void) {
     if (!PadControls_ActionHeld() || !Hero) { s_padTarget = -1; return -1; }
     // Un escudo, una cura o una mejora son para uno mismo: con un monstruo
     // elegido no salen.
     if (s_pad.skill && !SkillToggle::CanRepeat()) { s_padTarget = -1; return -1; }
+    if (FirstPerson::Showing()) return PadControls_TargetAhead();
     if (Pad_TargetValid(s_padTarget)) return s_padTarget;
     const CHARACTER* hero = AsCharacter(Hero);
     // El más cercano con línea de tiro; si no hay ninguno, el más cercano.
@@ -954,7 +1013,7 @@ void __cdecl Player_ProcessInput(void)
                 AsCharacter(ent)->Object.HeadTargetAngle[0] = (float)((v16 + 180) % 360);   // yaw
                 AsCharacter(ent)->Object.HeadTargetAngle[1] = (float)(180 - (int)MouseY) * 0.050000001f; // pitch
                 // DESVIACION: sin usar el mouse, mira hacia adelante.
-                if (s_cursorIdle)
+                if (s_cursorIdle || FirstPerson::Showing())
                     AsCharacter(ent)->Object.HeadTargetAngle[0] = AsCharacter(ent)->Object.HeadTargetAngle[1] = 0.0f;
             }
             else
@@ -1030,10 +1089,12 @@ void __cdecl Player_ProcessInput(void)
                 // facing actual contra el del mouse, y sólo si cambió se rota.
                 // Además espera 40 ticks (~1.6 s a 25 fps) entre rotaciones.
                 // DESVIACION: caminando o peleando sin el mouse, la espera arranca
-                // recién cuando el cursor se mueve.
-                if (s_cursorIdle) DAT_07e11db8 = 0;
+                // recién cuando el cursor se mueve.  En primera persona el cuerpo sigue
+                // a la vista: así lo ven los demás.
+                const bool eyes = FirstPerson::Showing();
+                if (s_cursorIdle && !eyes) DAT_07e11db8 = 0;
                 ++DAT_07e11db8;
-                if (DAT_07e11db8 >= 40 && !MouseOnWindow && !AsCharacter(ent)->Dead)
+                if (DAT_07e11db8 >= 40 && (eyes || !MouseOnWindow) && !AsCharacter(ent)->Dead)
                 {
                     const BYTE act = AsCharacter(ent)->Object.CurrentAction;
                     // 139/140/133/135 = animaciones de gate/teleport: no rotar.
@@ -1056,7 +1117,8 @@ void __cdecl Player_ProcessInput(void)
                         const float curFacing = AsCharacter(ent)->Object.Angle[2];
                         const int   curOct = (int)((curFacing + 22.5f) * 0.022222223f + 1.0f) & 7;
 
-                        DAT_07e11dbc = WalkDirection::TowardCursor(angToMouse, CameraAngle[2]);   // IDA: (405 - ang) % 360
+                        DAT_07e11dbc = eyes ? (int)WalkDirection::OnScreen(0.0f, -1.0f, FirstPerson::ControlYaw())
+                            : WalkDirection::TowardCursor(angToMouse, CameraAngle[2]);   // IDA: (405 - ang) % 360
                         const float newFacing = (float)DAT_07e11dbc;
                         const int   newOct = (int)((newFacing + 22.5f) * 0.022222223f + 1.0f) & 7;
 

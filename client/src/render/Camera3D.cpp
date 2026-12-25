@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "render/Camera3D.h"
+#include "render/FirstPerson.h"
 #include "app/config/UserSettings.h"
 #include "assets/text/ClientText.h"
 #include "platform/Text.h"
@@ -15,11 +16,15 @@ namespace {
     const float kDefaultYaw    = -45.0f;   // Game_CharSelectTick
 }
 
+bool CCamera3D::ShowsHorizon() const { return m_Enabled || FirstPerson::Showing(); }
+
 void CCamera3D::Toggle()
 {
     if (SceneFlag != 5) return;
     m_Enabled = !m_Enabled;
     m_Dragging = false;
+    // En primera persona no se la vería: sale a la de siempre.
+    if (FirstPersonChosen()) SetView(CameraView::Nearest(m_ZoomGoal));
     UI_AddNotice((char*)gClientText.Get(m_Enabled ? ClientTextId::Camera3DOn : ClientTextId::Camera3DOff), 1);
 }
 
@@ -36,7 +41,7 @@ void CCamera3D::Restore()
 
 void CCamera3D::BeginDrag(int x, int y)
 {
-    if (!m_Enabled || SceneFlag != 5) return;
+    if (!m_Enabled || SceneFlag != 5 || FirstPersonChosen()) return;
     m_Dragging = true;
     m_CursorX = x;
     m_CursorY = y;
@@ -60,7 +65,7 @@ void CCamera3D::Drag(int x, int y)
 // el 200 % del valor inicial, de a 2 grados.
 bool CCamera3D::Wheel(int delta)
 {
-    if (!m_Enabled || m_Dragging || SceneFlag != 5 || delta == 0) return false;
+    if (!m_Enabled || m_Dragging || SceneFlag != 5 || delta == 0 || FirstPersonChosen()) return false;
     if (delta < 0 && m_Fov <= kDefaultFov * 2.0f) m_Fov += 2.0f;
     if (delta > 0 && m_Fov >= kDefaultFov * 0.5f) m_Fov -= 2.0f;
     return true;
@@ -74,41 +79,49 @@ float CCamera3D::GetViewFar() const
     return (3000.0f + (lift < 0.0f ? -lift : lift) * 3.0f) * zoom;
 }
 
-// Config.ini guarda la vista y la distancia.  Si no se corresponden, la vista la
-// cambió la página o el launcher: manda ella.
+// Config.ini guarda la vista y la distancia (en primera persona, la que había).  Si no
+// se corresponden, la vista la cambió la página o el launcher: manda ella.
 void CCamera3D::LoadView()
 {
     if (m_ZoomGoal > 0.0f) return;
     const int view = gUserSettings.GetCameraView();
     const float zoom = gUserSettings.GetCameraZoom() / 100.0f;
-    m_Zoom = m_ZoomGoal = CameraView::Nearest(zoom) == view ? zoom : CameraView::Zooms[view];
+    m_First = view == CameraView::First;
+    m_Zoom = m_ZoomGoal = m_First || CameraView::Nearest(zoom) == view ? zoom : CameraView::Zooms[view];
 }
 
 void CCamera3D::SaveView() const
 {
-    gUserSettings.SetCamera(CameraView::Nearest(m_ZoomGoal), (int)(m_ZoomGoal * 100.0f + 0.5f));
+    gUserSettings.SetCamera(m_First ? CameraView::First : CameraView::Nearest(m_ZoomGoal),
+                            (int)(m_ZoomGoal * 100.0f + 0.5f));
+}
+
+bool CCamera3D::FirstPersonChosen()
+{
+    LoadView();
+    return m_First && !gWindow.IsTouchHud();
 }
 
 int CCamera3D::GetView()
 {
-    LoadView();
-    return CameraView::Nearest(m_ZoomGoal);
+    return FirstPersonChosen() ? CameraView::First : CameraView::Nearest(m_ZoomGoal);
 }
 
 void CCamera3D::SetView(int view)
 {
     if (view < 0 || view >= CameraView::Count) return;
     LoadView();
-    m_ZoomGoal = CameraView::Zooms[view];
+    m_First = view == CameraView::First;
+    if (!m_First) m_ZoomGoal = CameraView::Zooms[view];
     SaveView();
 }
 
 void CCamera3D::NextView()
 {
     static const ClientTextId names[CameraView::Count] = {
-        ClientTextId::ViewNormal, ClientTextId::ViewNear, ClientTextId::ViewFar };
+        ClientTextId::ViewNormal, ClientTextId::ViewNear, ClientTextId::ViewFar, ClientTextId::ViewFirst };
     if (SceneFlag != 5) return;
-    const int view = CameraView::Next(GetView());
+    const int view = CameraView::Next(GetView(), !gWindow.IsTouchHud());
     SetView(view);
     char text[96];
     Platform::TextFormatSecure(text, gClientText.Get(ClientTextId::CameraView), gClientText.Get(names[view]));
@@ -118,7 +131,11 @@ void CCamera3D::NextView()
 void CCamera3D::WheelView(int notches)
 {
     if (SceneFlag != 5 || notches == 0) return;
-    LoadView();
+    // En primera persona la rueda hacia atrás sale a la vista de cerca.
+    if (FirstPersonChosen()) {
+        if (notches < 0) SetView(CameraView::Near);
+        return;
+    }
     m_ZoomGoal = CameraView::Wheel(m_ZoomGoal, notches);
     m_ZoomByWheel = true;
 }

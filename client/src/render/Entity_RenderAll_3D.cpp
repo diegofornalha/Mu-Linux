@@ -84,6 +84,7 @@
 #include "render/Entity_RenderAll_3D.h"
 #include "game/entity/ObjectPose.h"
 #include "render/WaterProfiles.h"
+#include "render/FirstPerson.h"
 #include <cstring>
 #include <cmath>
 
@@ -198,7 +199,9 @@ void Entity_RenderAll_3D(void)
             // El 3er param de RenderCharacter es el flag de HOVER/highlight (dibuja el
             // borde de selección). El IDA pasa `(slot == SelectedCharacter || SelectedNpc)`
             // y el Hero está EXCLUIDO de esos: va 0.
-            RenderCharacter((undefined4 *)pcVar1, (undefined4 *)pcVar1, (undefined4 *)0);
+            // DESVIACION: desde los ojos su propio cuerpo taparía todo.
+            if (!FirstPerson::Inside())
+                RenderCharacter((undefined4 *)pcVar1, (undefined4 *)pcVar1, (undefined4 *)0);
         } else if (swimmerDrawn[iVar2]) {
             DAT_07abf5d4 = DAT_07abf5d4 + 1;
         } else if ((*pcVar1 != '\0') && (FieldAs(pcVar1, AsObject(pcVar1)->Visible) != '\0')) {

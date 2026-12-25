@@ -423,6 +423,7 @@
 #include "game/item/Item_Equip.h"
 #include "game/combat/Combat.h"
 #include "game/combat/SkillToggle.h"
+#include "render/FirstPerson.h"
 #include "scenes/WorldObject_Behavior.h"
 #include "net/Net.h"
 #include "globals.h"
@@ -846,14 +847,21 @@ static bool Attack_OutOfRange97k(const char* entity, int range)
 // cualquier parte de la pantalla, y más allá del alcance o detrás de una pared
 // los de área no salían.  Se lanzan igual hacia ese lado: la mira se acerca al
 // héroe hasta el primer punto alcanzable.  Sobre una ventana se conserva la
-// última dirección.
+// última dirección.  En primera persona, igual: la mira da en el piso lejos, o en el
+// cielo, y ahí salen hacia adelante.
 static bool Attack_CheckTarget97k(char* entity, int iType)
 {
     CHARACTER* const c = AsCharacter(entity);
-    if (!SkillToggle::FollowsCursor())
+    const bool eyes = FirstPerson::Showing() && SelectedCharacter == -1;
+    if (!SkillToggle::FollowsCursor() && !eyes)
         return CheckTarget(c);
-    if (!MouseOnWindow)
-        CheckTarget(c);
+    const bool found = !MouseOnWindow && CheckTarget(c);
+    if (eyes && !found) {
+        const float ahead = FirstPerson::ControlYaw() * 0.017453292f;
+        c->TargetPosition[0] = c->Object.Position[0] + 1000.0f * sinf(ahead);
+        c->TargetPosition[1] = c->Object.Position[1] + 1000.0f * cosf(ahead);
+        c->TargetPosition[2] = c->Object.Position[2];
+    }
 
     const int range = Combat_GetSkillRange97k(iType);
     const float heroX = c->Object.Position[0], heroY = c->Object.Position[1];

@@ -16,6 +16,18 @@ EM_JS(int, mu_touch_pad_select, (), {
     if (!pad || pad.select === undefined || pad.select < 0) return -1;
     const slot = pad.select; pad.select = -1; return slot;
 });
+// Primera persona: retener el puntero.  Lo pide el juego a la página y no el modo
+// relativo de SDL, que lo vuelve a tomar en cualquier click aunque el jugador lo
+// haya soltado con Esc para usar el cursor.  El navegador puede negarse (sin una
+// tecla o un click recientes, o apenas soltado): el juego insiste.
+EM_JS(void, mu_mouse_look, (int wanted), {
+    const canvas = Module.canvas;
+    if (!wanted) { if (document.pointerLockElement) document.exitPointerLock(); return; }
+    if (document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
+    const asked = canvas.requestPointerLock();
+    if (asked && asked.catch) asked.catch(() => {});
+});
+EM_JS(int, mu_has_mouse_look, (), { return document.pointerLockElement === Module.canvas ? 1 : 0; });
 #endif
 namespace Platform {
 void DeliverSDLInput(const InputEvent& event);
@@ -24,6 +36,14 @@ std::array<bool, 256> held{};
 std::array<bool, 256> pressed{};
 bool composing = false;
 float wheelRemainder = 0;
+float lookX = 0, lookY = 0;            // mouse retenido: lo que se movió sin leer
+bool MouseLooks() {
+#ifdef __EMSCRIPTEN__
+    return mu_has_mouse_look() != 0;
+#else
+    return SDL_GetWindowRelativeMouseMode(SDLWindow());
+#endif
+}
 // Un click rápido (apretar y soltar entre dos frames del juego) llegaba entero
 // antes de que el juego viera el botón apretado, y se perdía.  Pasa en el
 // navegador, donde los eventos entran mientras el juego cede el control, y con
@@ -99,6 +119,9 @@ PadState padState{};
 std::array<bool, SDL_GAMEPAD_BUTTON_COUNT> padHeld{};
 bool padLeftClick = false, padRightClick = false;
 float padCursorX = 0, padCursorY = 0;
+// En primera persona la palanca derecha gira la vista.
+bool stickLooks = false;
+float stickX = 0, stickY = 0;
 constexpr float PadDeadZone = 0.25f;
 
 float PadAxis(SDL_GamepadAxis axis) {
@@ -133,6 +156,7 @@ void ReleaseGamepad() {
     PadClick(false, padRightClick, InputEventType::RightDown, InputEventType::RightUp, 2);
     if (gamepad) SDL_CloseGamepad(gamepad);
     gamepad = nullptr; padState = {}; padHeld.fill(false);
+    stickX = stickY = 0;
 }
 void ServiceGamepad() {
     if (!gamepadEnabled) { if (gamepad) ReleaseGamepad(); return; }
@@ -171,7 +195,8 @@ void ServiceGamepad() {
     // igual que con mouse).  Se acumula la fracción: a baja velocidad el paso
     // por cuadro es menor que un píxel.
     const float cursorX = PadAxis(SDL_GAMEPAD_AXIS_RIGHTX), cursorY = PadAxis(SDL_GAMEPAD_AXIS_RIGHTY);
-    if (cursorX != 0 || cursorY != 0) {
+    stickX = cursorX; stickY = cursorY;
+    if (!stickLooks && (cursorX != 0 || cursorY != 0)) {
         float x = 0, y = 0;
         SDL_GetMouseState(&x, &y);
         padCursorX += cursorX * 12.0f; padCursorY += cursorY * 12.0f;
@@ -233,6 +258,13 @@ bool SDLCALL Watch(void*, SDL_Event* event) {
         DeliverSDLInput({InputEventType::LeftUp}); DeliverSDLInput({InputEventType::RightUp});
         DeliverSDLInput({InputEventType::MiddleUp}); return true;
     case SDL_EVENT_MOUSE_MOTION:
+        if (MouseLooks()) {
+            // Al retenerlo, algunos navegadores mandan un salto suelto.
+            if (std::fabs(event->motion.xrel) < 600.0f && std::fabs(event->motion.yrel) < 600.0f) {
+                lookX += event->motion.xrel; lookY += event->motion.yrel;
+            }
+            return true;
+        }
         input.type = InputEventType::MouseMove; input.x = int(event->motion.x); input.y = int(event->motion.y); break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP: {
         const bool down = event->button.down;
@@ -313,6 +345,24 @@ public:
         return result;
     }
     void SetGamepadEnabled(bool enabled) override { gamepadEnabled = enabled; }
+    void SetMouseLook(bool wanted) override {
+#ifdef __EMSCRIPTEN__
+        mu_mouse_look(wanted);
+#else
+        SDL_SetWindowRelativeMouseMode(SDLWindow(), wanted);
+#endif
+        lookX = lookY = 0;
+    }
+    bool HasMouseLook() override { return MouseLooks(); }
+    bool TakeMouseLook(float& x, float& y) override {
+        x = lookX; y = lookY;
+        lookX = lookY = 0;
+        return x != 0 || y != 0;
+    }
+    void LookStick(bool wanted, float& x, float& y) override {
+        stickLooks = wanted;
+        x = wanted ? stickX : 0; y = wanted ? stickY : 0;
+    }
     std::string ClipboardText() override {
         std::string result;
         if (char* text = SDL_GetClipboardText()) { result = text; SDL_free(text); }

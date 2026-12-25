@@ -310,7 +310,9 @@ void __cdecl Camera_ProjectWorldToScreen(float *param_1,int *param_2,int *param_
   Vector_Transform(param_1, (float*)&CameraMatrix, TPos);
 
   // Perspective divide (eye-space → NDC → window pixels)
-  if (TPos[2] == 0.0f) { *param_2 = -1000; *param_3 = -1000; return; }
+  // DESVIACION: IDA sólo descarta el 0; lo que queda detrás de la cámara (primera
+  // persona, o F10 muy inclinada) salía espejado en la pantalla.
+  if (TPos[2] >= 0.0f) { *param_2 = -1000; *param_3 = -1000; return; }
   float invZ = 1.0f / TPos[2];
   int sx = (int)ViewportCenterX - (int)(TPos[0] * invZ / PerspectiveX);
   int sy = (int)ViewportCenterY + (int)(TPos[1] * invZ / PerspectiveY);

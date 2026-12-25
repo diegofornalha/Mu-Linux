@@ -21,6 +21,7 @@
 #include "render/MaterialVisuals.h"
 #include "platform/IInput.h"
 #include "render/Camera3D.h"
+#include "render/FirstPerson.h"
 #include "render/EquipmentVisuals.h"
 #include "game/entity/ObjectPose.h"
 #include "app/config/UserSettings.h"
@@ -1083,7 +1084,8 @@ static float FarPlaneToGround(float groundZ)
         { DAT_07eab1d4, DAT_07eab1d8, DAT_07eab1dc },
         { DAT_07eab1e0, DAT_07eab1e4, DAT_07eab1e8 },
     };
-    if (apex[2] <= groundZ) return boost;
+    // En primera persona ese cuadro no sirve: vale el último de la de siempre.
+    if (apex[2] <= groundZ || FirstPerson::Showing()) return boost;
     float need = 0.0f;
     for (const auto& c : corner) {
         const float dz = c[2] - apex[2];
@@ -1118,6 +1120,8 @@ bool __cdecl MoveMainCamera(void) {
     // DESVIACION (DLL Camera3D.cpp): el binario pone 35 grados; el FOV, la
     // inclinación (48.5), la altura (150) y el alcance salen de gCamera3D,
     // que arranca con FOV 50 y permite moverlos con la cámara 3D.
+    // DESVIACION: la primera persona parte de esta cámara (FirstPerson.h).
+    FirstPerson::BeginStep();
     CameraFOV = gCamera3D.GetFov();
     CameraAngle[0] = 0.0f;
     CameraAngle[1] = 0.0f;
@@ -1162,6 +1166,7 @@ bool __cdecl MoveMainCamera(void) {
         CameraAngle[0] = v1 + v1 + CameraAngle[0];
         CameraAngle[1] = (float)sin((double)WorldTime * 0.00079999998) * 2.5f + CameraAngle[1];
     }
+    FirstPerson::EndStep();
     // Smoothing de CameraDistance hacia CameraDistanceTarget (IDA final).
     CameraDistance = (CameraDistanceTarget - CameraDistance) * 0.33333334f + CameraDistance;
     return false;

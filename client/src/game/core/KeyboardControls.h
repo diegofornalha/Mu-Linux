@@ -7,13 +7,16 @@
 // elegido al monstruo más cercano mientras se sostienen.  Como la W camina, la
 // segunda poción de la barra pasa a la R.
 //
+// En primera persona (FirstPerson.h) las flechas de los costados giran la vista, y
+// el click al piso no camina: errarle a un monstruo no mueve al héroe.
+//
 // En la interfaz táctil no vale: los botones de la página mandan esas teclas.
 
 namespace KeyboardControls
 {
 bool Enabled();
-// "Sólo teclado": el click al piso no camina (los monstruos, los NPC y los items
-// se siguen clickeando).
+// "Sólo teclado", o en primera persona: el click al piso no camina (los monstruos,
+// los NPC y los items se siguen clickeando).
 bool GroundClickWalks();
 
 struct State

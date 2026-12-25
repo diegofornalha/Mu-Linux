@@ -26,6 +26,9 @@ bool CameraTopViewEnabled;
 struct { int map; int GetCurrentMap() const { return map; } } gMapManager;
 struct { float DrawDistanceScale() const { return 2.0f; } } gUserSettings;
 namespace DrawDistance { void Set(float, float, float) {} }
+// La primera persona envuelve la cuenta (tests/FirstPerson.py).
+int begun = 0, ended = 0;
+namespace FirstPerson { void BeginStep() { ++begun; } void EndStep() { ++ended; } }
 float FarPlaneToGround(float) { return 1.25f; }
 struct
 {
@@ -68,6 +71,7 @@ void SameAsBefore()
         gCamera3D.steps = 0;
         MoveMainCamera();
         Require(gCamera3D.steps == 1, "un paso de la vista por paso de la cámara");
+        Require(begun == i + 1 && ended == i + 1, "la primera persona no envuelve la cuenta");
         float position[3], angle[3];
         Reference(hero, yaw, position, angle);
         for (int axis = 0; axis < 3; ++axis) {
@@ -112,11 +116,12 @@ void Choosing()
     using namespace CameraView;
     const Offset none = At(1.0f);
     Require(Bits(none.back) == 0 && Bits(none.up) == 0 && Bits(none.pitch) == 0, "la normal suma algo");
-    for (int view = 0; view < Count; ++view) {
+    for (int view = 0; view < First; ++view) {
         Require(Nearest(Zooms[view]) == view, "Nearest");
         Require(Zooms[view] >= MinZoom && Zooms[view] <= MaxZoom, "fuera de la rueda");
     }
-    Require(Next(Normal) == Near && Next(Near) == Far && Next(Far) == Normal, "vuelta de la Z");
+    Require(Next(Normal, true) == Near && Next(Near, true) == First && Next(First, true) == Far && Next(Far, true) == Normal, "vuelta de la Z");
+    Require(Next(Normal, false) == Near && Next(Near, false) == Far && Next(Far, false) == Normal, "vuelta sin primera persona");
     float zoom = 1.0f;
     for (int i = 0; i < 40; ++i) { const float next = Wheel(zoom, 1); Require(next <= zoom && next >= MinZoom, "acercar"); zoom = next; }
     Require(zoom == MinZoom, "tope de cerca");

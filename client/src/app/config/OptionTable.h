@@ -61,9 +61,13 @@ constexpr IntOption kWalkMode{ "Input", "WalkMode", 0, 2, 0 };
 // 1: el aviso de los controles nuevos ya se mostró en el chat.
 constexpr IntOption kControlsNotice{ "Input", "ControlsNotice", 0, 1, 0 };
 
-// [Camera] View: 0 normal (la del 0.97k), 1 cerca, 2 lejos.  Zoom: distancia en
-// porcentaje de la normal; si no corresponde a View manda View.
-constexpr IntOption kCameraView{ "Camera", "View", 0, 2, 0 };
+// [Input] LookSpeed: cuánto gira la vista con el mouse en primera persona.
+constexpr IntOption kLookSpeed{ "Input", "LookSpeed", 1, 9, 5 };
+
+// [Camera] View: 0 normal (la del 0.97k), 1 cerca, 2 lejos, 3 primera persona (sin
+// interfaz táctil).  Zoom: distancia en porcentaje de la normal; si no corresponde a
+// View manda View.
+constexpr IntOption kCameraView{ "Camera", "View", 0, 3, 0 };
 constexpr IntOption kCameraZoom{ "Camera", "Zoom", 40, 170, 100 };
 
 // [MiniMap] (defaults del DLL)

@@ -225,7 +225,11 @@ const char* const English[] = {
     "F: Hit the nearest monster (hold)",
     "T: Use the selected skill (hold)",
     "Z: Change the view (mouse wheel: zoom)",
-    "%c: Use Mana Potion"
+    "%c: Use Mana Potion",
+    "first person",
+    "Look speed: %d",
+    "Click to look around with the mouse",
+    "First person: Esc frees the cursor"
 };
 constexpr size_t Count = (size_t)ClientTextId::Count;
 static_assert(sizeof(English) / sizeof(English[0]) == Count, "Faltan textos en inglés");
@@ -406,6 +410,10 @@ const char* MenuFallback(ClientTextId id, int language)
         { ClientTextId::HelpSkill, "T: Usar el skill elegido (mantener)", "T: Usar a habilidade escolhida (segurar)" },
         { ClientTextId::HelpView, "Z: Cambiar la vista (rueda del mouse: zoom)", "Z: Trocar a vis\xC3\xA3o (roda do mouse: zoom)" },
         { ClientTextId::HelpManaPotion, "%c: Usar poci\xC3\xB3n de mana", "%c: Usar po\xC3\xA7\xC3\xA3o de mana" },
+        { ClientTextId::ViewFirst, "primera persona", "primeira pessoa" },
+        { ClientTextId::LookSpeed, "Velocidad de la mira: %d", "Velocidade da mira: %d" },
+        { ClientTextId::ClickToLook, "Hac\xC3\xA9 click para mirar con el mouse", "Clique para olhar com o mouse" },
+        { ClientTextId::HelpLook, "Primera persona: Esc suelta el cursor", "Primeira pessoa: Esc solta o cursor" },
         { ClientTextId::GuardRequired, "La protecci\xC3\xB3n MU-Guard no est\xC3\xA1 activa. Cerr\xC3\xA1 el juego y volv\xC3\xA9 a abrirlo.",
           "A prote\xC3\xA7\xC3\xA3o MU-Guard n\xC3\xA3o est\xC3\xA1 ativa. Feche o jogo e abra-o novamente." },
     };

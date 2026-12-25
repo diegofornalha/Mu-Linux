@@ -219,6 +219,7 @@
 #include "assets/data/ContentCatalog.h"
 #include "app/config/UserSettings.h"
 #include "render/Camera3D.h"
+#include "render/FirstPerson.h"
 #include "ui/HealthBar.h"
 #include "render/Render.h"
 #include "render/Camera.h"
@@ -507,7 +508,8 @@ void Render_Scene3D(void)
     // el server se prende (el DLL parcheaba este 0 por un 1).
     // Con la cámara 3D y la niebla por profundidad, ésta reemplaza a la del
     // server: bruma hacia el color de fondo propio del mapa, sin teñir el fondo.
-    if (gContentCatalog.HasMapFog() && !(gCamera3D.IsEnabled() && Gfx::DepthFog())) FogEnable = 1;
+    Gfx::ForceDepthFog(FirstPerson::Showing());
+    if (gContentCatalog.HasMapFog() && !(gCamera3D.ShowsHorizon() && Gfx::DepthFog())) FogEnable = 1;
 
     // ── 2. Camera position ────────────────────────────────────────────────────
     // Cámara autoritativa preparada al finalizar el paso de simulación.
@@ -573,7 +575,7 @@ void Render_Scene3D(void)
     const int dynamicLights = gUserSettings.GetDynamicLights();
     const int lightMode = dynamicLights == 2 ? 1 : 0;
     const bool underwater = gUserSettings.GetUnderwater() > 0 && lightLook.underwater > 0.5f;
-    const bool sky = gUserSettings.GetSky() && gCamera3D.IsEnabled() && lightLook.sky > 0.5f;
+    const bool sky = gUserSettings.GetSky() && gCamera3D.ShowsHorizon() && lightLook.sky > 0.5f;
     Gfx::SetSceneEffects(dynamicLights > 0 || underwater || sky);
     // DESVIACION: sombras proyectadas (opción). Lo que se dibuja hasta
     // EndShadowScene proyecta y recibe sombra; centradas en el héroe.
@@ -649,26 +651,30 @@ void Render_Scene3D(void)
     // una bruma suave hacia el color de fondo (el de la niebla del server, si hay).
     // Se ata al alcance de la cámara: empieza a la mitad y llega casi al máximo
     // en el borde de lo dibujado, que así no se ve.
-    // Sólo con la cámara 3D (F10): con la normal no hay borde lejano que tapar.
-    if (gCamera3D.IsEnabled()) {
+    // Sólo con la cámara 3D (F10) o en primera persona: con la normal no hay borde
+    // lejano que tapar.
+    if (gCamera3D.ShowsHorizon()) {
         // Empieza a la mitad del alcance normal y llega al borde del ampliado
         // (distancia de dibujado), donde ya sólo queda el terreno.
         // El frustum del culling llega al 90 % del alcance (_DAT_005526e8):
         // la niebla tiene que completarse antes.
         const float end = CameraViewFar * 0.85f;
-        const float scale = gCamera3D.IsEnabled() ? gUserSettings.DrawDistanceScale() : 1.0f;
-        const float start = CameraViewFar / scale * 0.5f;
+        const float scale = gUserSettings.DrawDistanceScale();
+        // En primera persona arranca antes: a 15 casillas aparecen de golpe los
+        // monstruos que manda el server.  Entra y sale con la cámara.
+        const bool eyes = FirstPerson::Showing();
+        const float start = CameraViewFar / scale * (eyes ? 0.3f : 0.5f), amount = eyes ? FirstPerson::Weight() : 1.0f;
         if (worldId == 7) {
             const float water[3] = {0.02f, 0.16f, 0.24f};
             // Azul (el que menos se absorbe, x1.2) al 10 % en el borde.
-            Gfx::Atmosphere(2, water, 1.9f / (end - 300.0f), 300.0f);
+            Gfx::Atmosphere(2, water, 1.9f / (end - 300.0f) * amount, 300.0f);
         } else {
             // El color de fondo del mapa (la niebla del server no está activa acá);
             // con cielo, el del horizonte, así el terreno lejano se funde con él.
             float background[3] = {cr, cg, cb};
             if (sky) std::memcpy(background, lightLook.horizon, sizeof(background));
             // exp(-x^2): x = 2 (2 %) en el borde.
-            Gfx::Atmosphere(1, background, 2.0f / (end - start), start);
+            Gfx::Atmosphere(1, background, 2.0f / (end - start) * amount, start);
         }
     }
     if (sky) {

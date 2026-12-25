@@ -5,6 +5,7 @@
 #include "game/core/RenderInterpolation.h"
 #include "game/core/RenderSnapshots.h"
 #include "game/core/FrameLimiter.h"
+#include "render/FirstPerson.h"
 #include "globals.h"
 #include "functions.h"
 #include "net/Net.h"
@@ -78,8 +79,15 @@ void __cdecl RenderNumber(float Position[3], int Num, float Color[3],
     if (len <= 0) return;
 
     const float v14 = (float)len * Scale * 0.125f;
-    p[0] = p[0] - (float)len * 5.0f - v14;
-    p[1] = p[1] - v14;
+    if (FirstPerson::Showing()) {
+        // DESVIACION: con la cámara girada el centro queda hacia su derecha.
+        const float turned = CameraAngle[2] * 0.017453292f, half = (len - 1) * Scale * 0.35355339f;
+        p[0] -= half * cosf(turned);
+        p[1] += half * sinf(turned);
+    } else {
+        p[0] = p[0] - (float)len * 5.0f - v14;
+        p[1] = p[1] - v14;
+    }
 
     // DESVIACION (DLL Camera3D.cpp, MyRenderNumber): el binario avanza en
     // diagonal (+0.5, +0.5) porque la cámara mira siempre a -45 grados; con la
@@ -124,6 +132,7 @@ void __cdecl RenderPoints(int, int, int, int)
             if (RenderSnapshots_DamagePoint(i, pair))
                 pose = RenderSnapshots_Interpolate(pair, RenderInterpolation_Alpha());
         }
+        FirstPerson::PlaceOwnNumber(pose.position);
         RenderNumber(pose.position, point.Value, point.Color,
                      pose.alpha, pose.scale);
     }

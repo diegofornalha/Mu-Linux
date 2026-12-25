@@ -57,6 +57,7 @@ static void HelpWindow_BuildTextList(int title, int firstLine, int endLine)
             HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpSkill));
         }
         HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpView));
+        if (!gWindow.IsTouchHud()) HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpLook));
     }
     for (int i = firstLine; i < endLine; ++i) {
         // La segunda poción cambia de tecla (KeyboardControls.h).

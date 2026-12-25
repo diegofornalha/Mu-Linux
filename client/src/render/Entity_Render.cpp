@@ -156,6 +156,7 @@
 #include "assets/model/ModelTypes.h"
 #include "assets/data/ContentCatalog.h"
 #include "render/Entity_Render.h"
+#include "render/FirstPerson.h"
 #include <math.h>
 
 
@@ -252,6 +253,8 @@ uint RenderBugs(void)
 
         intptr_t ownerPtr = (intptr_t)AsObject(slot)->Owner;
         short typeCode = *(short*)(slot + 2);
+        // DESVIACION: tampoco la montura ni la mascota del héroe desde sus ojos.
+        if (ownerPtr && ownerPtr == (intptr_t)Hero && FirstPerson::Inside()) continue;
 
         bool ownerIsPlayer = false;
         if (ownerPtr) {

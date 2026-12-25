@@ -3,8 +3,52 @@
 
 #include "stdafx.h"
 #include "render/Gfx.h"
+#include "render/FirstPerson.h"
+#include "assets/text/ClientText.h"
 #include "globals.h"
 #include "functions.h"
+
+extern "C" SIZE* __cdecl RenderCenteredText(int x, int y, const char* text);
+
+namespace {
+// DESVIACION: la mira de la primera persona (FirstPerson.h): un punto y cuatro
+// rayas con borde oscuro, que se ven sobre la nieve y de noche.  Roja sobre un
+// monstruo que se puede atacar.
+void Crosshair_Render(float x, float y, bool enemy)
+{
+    EnableAlphaTest(true);
+    constexpr float inner = 3.5f, outer = 7.0f, half = 0.4f, border = 0.4f;
+    const float bars[5][4] = {
+        { -half, -half, half, half }, { -outer, -half, -inner, half }, { inner, -half, outer, half },
+        { -half, -outer, half, -inner }, { -half, inner, half, outer } };
+    for (int pass = 0; pass < 2; ++pass) {
+        const float grow = pass == 0 ? border : 0.0f;
+        if (pass == 0) Gfx::Color4f(0.0f, 0.0f, 0.0f, 0.55f);
+        else if (enemy) Gfx::Color4f(1.0f, 0.25f, 0.2f, 1.0f);
+        else Gfx::Color4f(1.0f, 1.0f, 1.0f, 0.9f);
+        for (const auto& bar : bars)
+            GL_DrawRect(x + bar[0] - grow, y + bar[1] - grow, bar[2] - bar[0] + 2 * grow, bar[3] - bar[1] + 2 * grow);
+    }
+    Gfx::Color4f(1.0f, 1.0f, 1.0f, 1.0f);
+    GL_ResetState();
+}
+
+// El mouse quedó suelto en primera persona (Esc, cambiar de pestaña).
+void LookHint_Render()
+{
+    const DWORD back = m_dwBackColor, text = m_dwTextColor;
+    HGDIOBJ oldFont = gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_NORMAL));
+    EnableAlphaTest(true);
+    Gfx::Color4f(1.0f, 1.0f, 1.0f, 1.0f);
+    m_dwBackColor = 0xA0000000u;
+    m_dwTextColor = 0xFFFFFFFFu;
+    RenderCenteredText(320, 262, gClientText.Get(ClientTextId::ClickToLook));
+    m_dwBackColor = back;
+    m_dwTextColor = text;
+    gFont.SelectFont(gFont.GetTextDC(), oldFont);
+    GL_ResetState();
+}
+}
 
 // IDA: RenderCursor @ 0x004BFFA0 — Cursor_Render.
 // Draws the in-game mouse cursor sprite. Sprite ID selected by:
@@ -51,8 +95,25 @@ void __cdecl Cursor_Render(void) {
     float cx = (float)mouseX - 2.0f;  // MouseX - 2
     float cy = (float)mouseY - 2.0f;  // MouseY - 2
 
+    // DESVIACION: en primera persona, la mira y a su lado el icono que tendría el
+    // cursor; sin nada que señalar, sólo la mira.
+    const bool aiming = FirstPerson::Aiming();
+    if (aiming) {
+        Crosshair_Render((float)mouseX, (float)mouseY, Hero != NULL && SelectedCharacter != -1
+            && *(char*)&((CHARACTER*)(uintptr_t)(Hero))->SafeZone == '\0' && (char)CheckAttack() != '\0');
+        cx += 10.0f;
+        cy += 10.0f;
+        GL_SetBlendSrcOver('\x01');
+        Gfx::Color3f(1.0f, 1.0f, 1.0f);
+    } else if (FirstPerson::WaitsClick()) {
+        LookHint_Render();
+        GL_SetBlendSrcOver('\x01');
+        Gfx::Color3f(1.0f, 1.0f, 1.0f);
+    }
+
     // ── LABEL_43: default arrow cursor ───────────────────────────────────────
     auto draw_arrow = [&](){
+        if (aiming) return;
         GL_DrawTexture(2, cx, cy, 24.0f, 24.0f, 0.0f, 0.0f, 1.0f, 1.0f, '\x01', '\x01');
     };
 
@@ -130,7 +191,7 @@ void __cdecl Cursor_Render(void) {
         return;
     }
     // Sin LMB → arrow. Con LMB → move (3) / DontMove (10).
-    if (MouseLButton == 0) { draw_arrow(); return; }
+    if (MouseLButton == 0 || aiming) { draw_arrow(); return; }
     if (DontMove != 0)
         GL_DrawTexture(10, cx, cy, 24.0f, 24.0f, 0.0f, 0.0f, 1.0f, 1.0f, '\x01', '\x01');
     else

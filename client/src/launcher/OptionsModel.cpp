@@ -131,7 +131,10 @@ std::vector<OptionTab> BuildOptionTabs()
 	                              { { 0, "Automático" }, { 1, "Clásico (mouse y teclado)" }, { 2, "Joystick + mouse y teclado" } }));
 	general.rows.push_back(Values("Caminar con", Opt::kWalkMode,
 	                              { { 0, "Mouse y teclado (WASD)" }, { 1, "Sólo teclado (WASD)" }, { 2, "Sólo mouse" } }));
-	general.rows.push_back(Values("Vista", Opt::kCameraView, { { 0, "Normal" }, { 1, "Cerca" }, { 2, "Lejos" } }));
+	general.rows.push_back(Values("Vista", Opt::kCameraView,
+	                              { { 0, "Normal" }, { 1, "Cerca" }, { 2, "Lejos" }, { 3, "Primera persona" } }));
+	general.rows.push_back(Values("Velocidad de la mira", Opt::kLookSpeed,
+	                              { { 1, "1" }, { 2, "2" }, { 3, "3" }, { 4, "4" }, { 5, "5" }, { 6, "6" }, { 7, "7" }, { 8, "8" }, { 9, "9" } }));
 	general.rows.push_back(LauncherRow("Tamaño del launcher", "Scale",
 	                                   { { "Automático", "0" }, { "100%", "100" }, { "125%", "125" }, { "150%", "150" },
 	                                     { "175%", "175" }, { "200%", "200" } }, 0));

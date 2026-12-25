@@ -405,6 +405,7 @@ set(MU_SOURCES
     src/app/core/DataPrefetch.cpp
     src/ui/MiniMap.cpp
     src/render/Camera3D.cpp
+    src/render/FirstPerson.cpp
     src/ui/OptionsMenu.cpp
     src/ui/StatPointButtons.cpp
     src/ui/MoveList.cpp
@@ -542,6 +543,8 @@ set(MU_HEADERS
     src/ui/MiniMap.h
     src/render/Camera3D.h
     src/render/CameraView.h
+    src/render/FirstPerson.h
+    src/render/FirstPersonLook.h
     src/game/core/DirectWalk.h
     src/game/core/KeyboardControls.h
     src/game/core/WalkDirection.h

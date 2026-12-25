@@ -41,6 +41,7 @@
 #include "game/entity/EntityName.h"
 #include "render/BufferedDraw.h"
 #include "render/WaterProfiles.h"
+#include "render/FirstPerson.h"
 #include "platform/ITimer.h"
 #include "platform/IInput.h"
 #include "game/combat/SkillToggle.h"
@@ -206,6 +207,7 @@ process_click:
 done:
     // Mando o joystick táctil: con atacar o skill sostenido no se apunta con
     // el cursor; el objetivo es el monstruo más cercano.
+    PadControls_AimAt(FirstPerson::Aiming() ? SelectedCharacter : -1);
     if (PadControls_ActionHeld()) {
         SelectedCharacter = PadControls_Target();
         SelectedNpc = -1; SelectedItem = -1; SelectedOperate = -1;

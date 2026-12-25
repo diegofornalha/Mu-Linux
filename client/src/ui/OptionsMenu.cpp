@@ -903,12 +903,15 @@ bool COptionsMenu::UpdateLighting()
 }
 
 // ── Visión y teclado ────────────────────────────────────────────
-// DESVIACION: la vista de la cámara (CameraView.h) y con qué se camina
-// (KeyboardControls.h).  Con la interfaz táctil el teclado no cuenta.
+// DESVIACION: la vista de la cámara (CameraView.h), con qué se camina
+// (KeyboardControls.h) y la velocidad de la primera persona (FirstPerson.h).  Con la
+// interfaz táctil, sólo las vistas de siempre.
+static int LastView() { return gWindow.IsTouchHud() ? CameraView::Far : CameraView::First; }
+
 void COptionsMenu::RenderView()
 {
     static const ClientTextId views[CameraView::Count] = {
-        ClientTextId::ViewNormal, ClientTextId::ViewNear, ClientTextId::ViewFar };
+        ClientTextId::ViewNormal, ClientTextId::ViewNear, ClientTextId::ViewFar, ClientTextId::ViewFirst };
     static const ClientTextId walks[MAX_WALK_MODE] = {
         ClientTextId::WalkMouseAndKeyboard, ClientTextId::WalkKeyboard, ClientTextId::WalkMouse };
     int row = 0;
@@ -916,11 +919,14 @@ void COptionsMenu::RenderView()
     RenderButton((float)RowY(row++), gClientText.Get(ClientTextId::OptionsView), true);
     const int view = gCamera3D.GetView();
     Platform::TextFormatSecure(text, gClientText.Get(ClientTextId::CameraView), gClientText.Get(views[view]));
-    RenderSelector((float)RowY(row++), text, view > 0, view < CameraView::Count - 1);
+    RenderSelector((float)RowY(row++), text, view > 0, view < LastView());
     if (!gWindow.IsTouchHud()) {
         const int walk = gUserSettings.GetWalkMode();
         Platform::TextFormatSecure(text, gClientText.Get(ClientTextId::WalkMode), gClientText.Get(walks[walk]));
         RenderSelector((float)RowY(row++), text, walk > 0, walk < MAX_WALK_MODE - 1);
+        const int look = gUserSettings.GetLookSpeed();
+        Platform::TextFormatSecure(text, gClientText.Get(ClientTextId::LookSpeed), look);
+        RenderSelector((float)RowY(row++), text, look > 1, look < 9);
     }
     RenderButton((float)RowY(row), GlobalText[925]);
 }
@@ -929,7 +935,7 @@ bool COptionsMenu::UpdateView()
 {
     int row = 1;
     const int view = gCamera3D.GetView();
-    const int viewStep = UpdateSelector(RowY(row++), view > 0, view < CameraView::Count - 1);
+    const int viewStep = UpdateSelector(RowY(row++), view > 0, view < LastView());
     if (viewStep != INT_MIN) {
         if (viewStep) gCamera3D.SetView(view + (viewStep > 0 ? 1 : -1));
         return true;
@@ -939,6 +945,12 @@ bool COptionsMenu::UpdateView()
         const int walkStep = UpdateSelector(RowY(row++), walk > 0, walk < MAX_WALK_MODE - 1);
         if (walkStep != INT_MIN) {
             if (walkStep) gUserSettings.SetWalkMode(walk + (walkStep > 0 ? 1 : -1));
+            return true;
+        }
+        const int look = gUserSettings.GetLookSpeed();
+        const int lookStep = UpdateSelector(RowY(row++), look > 1, look < 9);
+        if (lookStep != INT_MIN) {
+            if (lookStep) gUserSettings.SetLookSpeed(look + (lookStep > 0 ? 1 : -1));
             return true;
         }
     }

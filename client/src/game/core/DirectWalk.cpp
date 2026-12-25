@@ -3,6 +3,7 @@
 #include "game/core/WalkDirection.h"
 #include "game/core/MapManager.h"
 #include "game/combat/SkillToggle.h"
+#include "render/FirstPerson.h"
 #include "platform/ITimer.h"
 #include "structs.h"
 #include "globals.h"
@@ -353,7 +354,7 @@ void DirectWalk::Tick(unsigned char* ent, float x, float y, bool pressed)
             SelectedCharacter = -1;
         }
         if (!s_refused && !IsBusy(hero))
-            Advance(ent, hero, owned, WalkDirection::OnScreen(x, y, CameraAngle[2]), lost);
+            Advance(ent, hero, owned, WalkDirection::OnScreen(x, y, FirstPerson::ControlYaw()), lost);
     } else if (owned) {
         BeginStop(hero);
     }
