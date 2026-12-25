@@ -12,6 +12,7 @@ SERVICES=r'''
 // Vista escalar mínima del fixture; no construye OBJECT nativo de producción.
 struct OBJECT{BYTE prefix[16];float Position[3];};static_assert(offsetof(OBJECT,Position)==16);
 ACCESSORS
+extern char* Hero;namespace CameraTour{const float* Focus(){return AsObject(Hero)->Position;}}
 char* Hero;int SceneFlag;bool CameraTopViewEnabled,wide,antilag,move;unsigned frame;int screenWidth,depth;DWORD MouseX,MouseY;float ray[3];
 #define DAT_083a4110 ray[0]
 constexpr int ANTILAG_INTERFACE=1;std::vector<DWORD> events;

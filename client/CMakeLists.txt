@@ -405,6 +405,7 @@ set(MU_SOURCES
     src/app/core/DataPrefetch.cpp
     src/ui/MiniMap.cpp
     src/render/Camera3D.cpp
+    src/render/CameraTour.cpp
     src/render/FirstPerson.cpp
     src/ui/OptionsMenu.cpp
     src/ui/StatPointButtons.cpp

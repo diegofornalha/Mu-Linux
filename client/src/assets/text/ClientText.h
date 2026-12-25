@@ -212,6 +212,11 @@ enum class ClientTextId {
     HelpTurn,
     // La de la tabla del server todavía nombra la tecla F10.
     SkyOption,
+    // El paseo de la cámara (CameraTour.h).
+    TourHint,
+    TourAttacked,
+    NoticeTour,
+    HelpTour,
     Count
 };
 // Los textos salen del server (F3/F0, tabla 4, Data/Text/<idioma>/Client.txt).

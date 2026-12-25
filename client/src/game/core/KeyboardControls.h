@@ -12,6 +12,9 @@
 // Y con la X el héroe tapa el centro de la pantalla, así que no se apunta con la mira:
 // el botón izquierdo vale como la F y el derecho como la T.
 //
+// De paseo (CameraTour.h) WASD lleva la cámara en vez de al héroe, en cualquier modo, y
+// ni las teclas ni los botones pelean.
+//
 // En la interfaz táctil no vale: los botones de la página mandan esas teclas.
 
 namespace KeyboardControls

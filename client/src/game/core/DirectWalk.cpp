@@ -135,8 +135,7 @@ bool IsBusy(const CHARACTER* hero)
 {
     const BYTE action = hero->Object.CurrentAction, teleport = hero->Object.Teleport;
     if (action == 0x82 || teleport == 1 || teleport == 2 || hero->Object.Alpha < 0.7f) return true;
-    return action >= 0x22 && action <= 0x5B
-        && !(action >= 0x4C && action <= 0x50) && !(action >= 68 && action <= 73);
+    return DirectWalk::IsAttack(action);
 }
 
 // Entre qué casillas está: `behind` es la que deja (o la primera del camino, si
@@ -349,6 +348,12 @@ void Advance(unsigned char* ent, CHARACTER* hero, bool owned, float facing, floa
 }
 
 bool DirectWalk::Wanted() { return s_wanted; }
+
+bool DirectWalk::IsAttack(unsigned char action)
+{
+    return action >= 0x22 && action <= 0x5B
+        && !(action >= 0x4C && action <= 0x50) && !(action >= 68 && action <= 73);
+}
 
 bool DirectWalk::JustSent() { return Now() - s_lastSend < MoveGap(); }
 

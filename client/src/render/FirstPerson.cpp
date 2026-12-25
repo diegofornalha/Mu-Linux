@@ -2,6 +2,7 @@
 #include "render/FirstPerson.h"
 #include "render/FirstPersonLook.h"
 #include "render/Camera3D.h"
+#include "render/CameraTour.h"
 #include "render/DrawDistance.h"
 #include "app/config/UserSettings.h"
 #include "app/core/Window.h"
@@ -114,11 +115,14 @@ void Release(bool byPlayer)
     Platform::GetInput().SetMouseLook(false);
 }
 
-// Lo soltó el jugador, o el navegador no lo da.  En primera persona espera un click;
-// girando la de afuera, el cursor vuelve a ser el de siempre.
+// Suelto, espera un click: en primera persona y de paseo.  Girando la de afuera, el
+// cursor vuelve a ser el de siempre.
+bool Waits() { return Possible() || CameraTour::Active(); }
+
+// Lo soltó el jugador, o el navegador no lo da.
 void Lose()
 {
-    Release(Possible());
+    Release(Waits());
     gCamera3D.StopMouse();
 }
 }
@@ -182,7 +186,7 @@ bool FirstPerson::Aiming() { return s_mouse.state == s_mouse.Held; }
 
 float FirstPerson::ControlYaw()
 {
-    return !Showing() ? CameraAngle[2] : s_view.entering ? s_view.look.yaw : s_view.outsideYaw;
+    return !Showing() ? gCamera3D.ControlYaw() : s_view.entering ? s_view.look.yaw : s_view.outsideYaw;
 }
 
 void FirstPerson::Crosshair(int& x, int& y)
@@ -322,7 +326,7 @@ void FirstPerson::TickInput(bool uiOpen, bool keysBlocked)
 
 void FirstPerson::ToggleMouse()
 {
-    if (!Possible()) return;
+    if (!Waits()) return;
     if (s_mouse.state == s_mouse.Held || s_mouse.state == s_mouse.Asking) { Lose(); return; }
     KeepCursor();
     Ask();
@@ -330,7 +334,7 @@ void FirstPerson::ToggleMouse()
 
 bool FirstPerson::WaitsClick()
 {
-    return s_mouse.state == s_mouse.Released && s_mouse.refused < MaxRefused && Inside();
+    return s_mouse.state == s_mouse.Released && s_mouse.refused < MaxRefused && (Inside() || CameraTour::Active());
 }
 
 bool FirstPerson::TakesClick()

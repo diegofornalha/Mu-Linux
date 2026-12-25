@@ -22,6 +22,7 @@
 //   DAT_007eaa118..11c — anti-tamper bytes
 
 #include "stdafx.h"
+#include "render/CameraTour.h"
 #include "render/Gfx.h"
 #include "ui/EmoteMenu.h"
 #include "ui/ChatListBox.h"
@@ -203,10 +204,15 @@ void Game_CharSelectTick(void)
     // O sea LABEL_108 es SALTEAR.
     // `weather` e `indoor_tiles` de Content/map/maps.toml.
     const bool doLeaves = gMapManager.Current().weather && !gMapManager.Current().IsIndoor(HeroTile);
-    if (doLeaves) WeatherParticles_Update();
-    Bisect_ChatMode("CST_post_skillFX");
-    // Full world pipeline
-    Weather_Update();           Bisect_ChatMode("CST_post_500e80");    AmbientParticles_Update(); Bisect_ChatMode("CST_post_502320");    Object_MoveUpdate();      Bisect_ChatMode("CST_post_ObjMove");    UI_TickHoverBubbles();           Bisect_ChatMode("CST_post_4821a0");    Player_ProcessInput();    Bisect_ChatMode("CST_post_PlayerInput");
+    {
+        // DESVIACION: de paseo rodean a la cámara, no al héroe.
+        CameraTour::Surroundings around;
+        if (doLeaves) WeatherParticles_Update();
+        Bisect_ChatMode("CST_post_skillFX");
+        // Full world pipeline
+        Weather_Update();           Bisect_ChatMode("CST_post_500e80");    AmbientParticles_Update(); Bisect_ChatMode("CST_post_502320");
+    }
+    Object_MoveUpdate();      Bisect_ChatMode("CST_post_ObjMove");    UI_TickHoverBubbles();           Bisect_ChatMode("CST_post_4821a0");    Player_ProcessInput();    Bisect_ChatMode("CST_post_PlayerInput");
     // Tick por entidad: MoveCharactersClient (MoveCharacterClient →
     // MoveMonsterClient, el path-walker de cada entidad).
     //   MoveMonsterClient — path tick: pathfind (+0x306/7 target ≠ cached) y

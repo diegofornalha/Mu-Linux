@@ -57,8 +57,9 @@ constexpr IntOption kControlMode{ "Input", "ControlMode", 0, 3, 0 };
 // [Input] WalkMode: 0 mouse y teclado (WASD), 1 sólo teclado (el click al piso no
 // camina), 2 sólo mouse, como el 0.97k.
 constexpr IntOption kWalkMode{ "Input", "WalkMode", 0, 2, 0 };
-// El último aviso de los controles nuevos que se mostró en el chat (KeyboardControls).
-constexpr IntOption kControlsNotice{ "Input", "ControlsNotice", 0, 2, 0 };
+// El último aviso de los controles nuevos que se mostró en el chat (KeyboardControls): 1,
+// WASD; 2, las flechas giran la cámara; 3, el paseo.  El máximo es el último que hay.
+constexpr IntOption kControlsNotice{ "Input", "ControlsNotice", 0, 3, 0 };
 
 // [Input] LookSpeed: cuánto gira la cámara con el mouse y con las flechas.
 constexpr IntOption kLookSpeed{ "Input", "LookSpeed", 1, 9, 5 };

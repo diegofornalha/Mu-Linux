@@ -421,6 +421,7 @@ está ahí, el default del binario. Lo que se aplicó queda en `debug.log` (lín
 | **Z** | Cambia la vista: normal, cerca, primera persona, lejos. Al llegar a la normal la cámara vuelve al ángulo de siempre |
 | **←** **→** / **↑** **↓** | Giran la cámara alrededor del héroe / la inclinan hacia arriba y hacia abajo, en cualquier vista. Arrastrar con el botón del medio hace lo mismo |
 | **X** | El mouse gira la cámara, y otra vez devuelve el cursor. Mientras gira, el botón izquierdo vale como **F** y el derecho como **T** |
+| **Q**, en la vista lejos | Suelta la cámara para pasear por el mapa mientras el héroe se queda: **W A S D** la llevan (con **Shift**, más rápido), y el mouse, las flechas y la rueda la giran y la acercan; dos clicks en el mapa de **Tab** la llevan a ese lugar. Otra **Q** vuelve. Peleando, o con la vida a medio llenar, sigue siendo la poción |
 | Mouse, en primera persona | Gira la vista, con la mira en el centro. **X**, **Esc**, una ventana o el chat sueltan el cursor, y un click en el mundo vuelve a mirar |
 | Rueda del mouse | Acerca y aleja la cámara; sobre el chat, lo mueve |
 | **F10** / **F11** | Lo mismo que **X** / la cámara vuelve a la normal, como en el DLL de inyección |
