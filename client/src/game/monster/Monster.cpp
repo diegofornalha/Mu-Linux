@@ -842,6 +842,8 @@ char* __cdecl CreateMonster(unsigned int Type_, int PositionX, int PositionY,
         // de un modelo de models.toml (los cinco del BMD) y los carga en este
         // mapa, porque OpenWorldModels libera esos slots al cambiar de mapa.
         const MonsterSpawn& spawn = MonsterSpawn_Get(Type);
+        // blend_mesh: su malla aditiva, para que la sombra plana la saltee.
+        if (spawn.BlendMesh != KeepSpawnValue) AsCharacter(c)->Object.BlendMesh = spawn.BlendMesh;
         if (spawn.Sounds >= 0) {
             SoundTable_LoadMonster(spawn.Sounds);
             const MonsterModel* source = MonsterModel_Get(spawn.Sounds);
