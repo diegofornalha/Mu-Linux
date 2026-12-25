@@ -16,6 +16,9 @@ void Tick(unsigned char* hero, float x, float y, bool pressed);
 // Se está pidiendo una dirección: el click al piso y los skills esperan.
 bool Wanted();
 
+// La acción de un jugador (OBJECT::CurrentAction) es un golpe o un skill.
+bool IsAttack(unsigned char action);
+
 // Recién se mandó un tramo: el click al piso, el ataque y levantar un item esperan.
 // Con sólo mouse, nunca.
 bool JustSent();

@@ -443,6 +443,8 @@ void  __cdecl Player_ProcessInput(void); // IDA: Player_InputTick
 // mientras se sostiene atacar o skill (-1 = ninguno), y si alguno está sostenido.
 int   PadControls_Target(void);
 bool  PadControls_ActionHeld(void);
+// Hay una ventana o un diálogo abierto, o un texto que se queda con el teclado.
+bool  HUD_HasWindow(void);
 // El monstruo que está en la mira de la primera persona, o -1: se lo prefiere.
 void  PadControls_AimAt(int index);
 // Atacando sin el mouse, MouseX/MouseY quedan sobre el héroe: true y dónde está el

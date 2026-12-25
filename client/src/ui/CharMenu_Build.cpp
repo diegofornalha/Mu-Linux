@@ -60,6 +60,7 @@ static void HelpWindow_BuildTextList(int title, int firstLine, int endLine)
         if (!gWindow.IsTouchHud()) {
             HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpTurn));
             HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpLook));
+            HelpWindow_AddLine(row, gClientText.Get(ClientTextId::HelpTour));
         }
     }
     for (int i = firstLine; i < endLine; ++i) {

@@ -8,6 +8,7 @@
 #include "platform/IInput.h"
 #include "assets/data/ContentCatalog.h"
 #include "render/Camera3D.h"
+#include "render/CameraTour.h"
 #include "render/FirstPerson.h"
 #include "render/FirstPersonLook.h"
 #include "ui/MiniMap.h"
@@ -499,16 +500,18 @@ static bool HUD_HotkeysBlocked(void)
         HUD_IsQuestPanelOpenRuntime();
 }
 
-// Algo abierto que se maneja con el cursor: en primera persona lo devuelve.
-static bool HUD_WantsCursor(void)
+bool HUD_HasWindow(void)
 {
     int x, y, width, height;
     return HUD_HotkeysBlocked() || HUD_IsAnyRightPanelOpen() || GoldInputEnable != 0
         || ErrorMessage != MESSAGE_NONE || DAT_07eaa14c != 0        // un diálogo, el menú de Esc, un código
         || DAT_07db870c != 0 || EmoteMenu::AnyOpen()                // lista de skills, gestos
-        || gMoveList.IsOpen() || gMiniMap.IsOpen() || SkinWindow::IsOpen() || AccountWindow::IsOpen()
+        || gMoveList.IsOpen() || SkinWindow::IsOpen() || AccountWindow::IsOpen()
         || DuelWindow::Area(x, y, width, height);
 }
+
+// Algo abierto que se maneja con el cursor: en primera persona lo devuelve.
+static bool HUD_WantsCursor(void) { return HUD_HasWindow() || gMiniMap.IsOpen(); }
 
 static void HUD_HotkeyTick(void)
 {
@@ -530,6 +533,7 @@ static void HUD_HotkeyTick(void)
     int kX = PressKey('X') | PressKey(VK_F10);
     int kF11 = PressKey(VK_F11);
     int kZ = PressKey('Z');
+    int kQ = PressKey('Q');
     // Levantar un ítem también es caminar: espera si recién se mandó un tramo.
     static bool s_pickUpWaiting = false;
     if (HUD_HotkeysBlocked()) { s_pickUpWaiting = false; return; }
@@ -543,7 +547,7 @@ static void HUD_HotkeyTick(void)
     // DESVIACION (DLL Controller.cpp): Tab abre el mapa.
     if (kTab) gMiniMap.Toggle();
     // DESVIACION (MU 5.2): Espacio levanta el primer ítem cercano.
-    if (kSpace) s_pickUpWaiting = true;
+    if (kSpace && !CameraTour::Active()) s_pickUpWaiting = true;
     if (s_pickUpWaiting && !DirectWalk::JustSent()) {
         s_pickUpWaiting = false;
         HUD_PickUpNearestItem();
@@ -552,8 +556,10 @@ static void HUD_HotkeyTick(void)
     // Mac son el volumen y el escritorio: también la X, y la Z hasta la normal.
     if (kX && !HUD_WantsCursor()) gCamera3D.ToggleMouse();
     if (kF11) gCamera3D.Restore();
-    // DESVIACION: Z pasa a la vista siguiente (Camera3D.h).
+    // DESVIACION: Z pasa a la vista siguiente (Camera3D.h), y en la de lejos la Q suelta la
+    // cámara del héroe y la trae de vuelta (CameraTour.h).
     if (kZ) gCamera3D.NextView();
+    if (kQ) CameraTour::Toggle();
 
     // IDA Chat_InputTick L4921-6414.  Al abrir con tecla, si la ventana del
     // NPC no se pudo cerrar (baul con EquipmentItem, Chaos con items) el panel
@@ -751,6 +757,16 @@ void Pad_Apply() {
     if (!stick) { s_pad.moveX = keys.moveX; s_pad.moveY = keys.moveY; }
     s_pad.attack = s_pad.attack || keys.attack;
     s_pad.skill = s_pad.skill || keys.skill;
+    // DESVIACION: de paseo todo eso lleva la cámara, y el héroe se queda (CameraTour.h).
+    // Al terminar, la palanca recién lo hace caminar después de soltarla, como las teclas.
+    CameraTour::TickInput(s_pad.moveX, s_pad.moveY);
+    static bool s_stickToured = false;
+    s_stickToured = stick && (s_stickToured || CameraTour::Active());
+    if (CameraTour::Active() || s_stickToured) {
+        s_pad.moveX = s_pad.moveY = 0.0f;
+        s_movePressed = false;
+    }
+    if (CameraTour::Active()) s_pad.attack = s_pad.skill = false;
     // Skill elegido desde el mando o la página: las ranuras son las 20 de
     // CharacterAttribute + 87 (0 = vacía), como en la lista del juego.
     const BYTE* skills = CharacterAttribute ? (const BYTE*)CharacterAttribute + 87 : nullptr;
@@ -791,6 +807,7 @@ void Pad_Apply() {
         SelectedNpc = SelectedItem = SelectedOperate = -1;
     }
     Pad_PlaceCursor(left || right, target >= 0);
+    if (CameraTour::Active()) s_cursorIdle = true;   // ni lo sigue con la cabeza
     if (left != s_padLeft) {
         s_padLeft = left;
         MouseLButton = left ? 1 : 0;
@@ -1166,7 +1183,7 @@ void __cdecl Player_ProcessInput(void)
     // ── Salida temprana si el movimiento está bloqueado o la UI activa (post-walker) ──
     // El gate va DESPUÉS del walker, así el walker siempre avanza incluso con
     // MouseOnWindow seteado (mouse sobre la barra de skills).
-    if (EditFlag != 0 || MouseOnWindow != 0)
+    if (EditFlag != 0 || MouseOnWindow != 0 || CameraTour::Active())
         goto end_tick;
 
     // ── Movement debounce gate (controla envío de packets/clicks, NO walker) ─
@@ -1967,7 +1984,7 @@ end_tick:
     // ── Per-frame entity state update ─────────────────────────────────────────
     // Un skill fuera de alcance camina hasta el objetivo: espera si DirectWalk
     // recién mandó un tramo.
-    if (!DirectWalk::JustSent()) Combat_DispatchHeroSkillAttack(Hero);
+    if (!DirectWalk::JustSent() && !CameraTour::Active()) Combat_DispatchHeroSkillAttack(Hero);
 
     // ── HeroTile: atributo de terreno bajo el HÉROE ───────────────────────────
     // IDA Player_InputTick L570-582:
@@ -1984,11 +2001,12 @@ end_tick:
     // el techo nunca se volvía transparente y tapaba al personaje.
     // Lo leen además Render_Frame (2da pasada de SkillEffect_Render) y
     // Scene_CharSelect_Nav.
+    // DESVIACION: de paseo vale donde mira la cámara (CameraTour.h).
     {
-        const char* hero = (const char*)Hero;
-        if (hero) {
-            int gx = (int)(*(const float*)(hero + 16)) / 100;   // world X → celda
-            int gy = (int)(*(const float*)(hero + 20)) / 100;   // world Y → celda
+        if (Hero) {
+            const float* at = CameraTour::Focus();
+            int gx = (int)at[0] / 100;   // world X → celda
+            int gy = (int)at[1] / 100;   // world Y → celda
             int idx = gx + (gy << 8);
             if (idx < 0)       idx = 0;
             if (idx > 0xffff)  idx = 0xffff;

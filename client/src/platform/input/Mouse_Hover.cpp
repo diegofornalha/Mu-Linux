@@ -41,6 +41,7 @@
 #include "game/entity/EntityName.h"
 #include "render/BufferedDraw.h"
 #include "render/WaterProfiles.h"
+#include "render/CameraTour.h"
 #include "render/FirstPerson.h"
 #include "platform/ITimer.h"
 #include "platform/IInput.h"
@@ -118,6 +119,8 @@ void Mouse_UpdateHoverTargets(void)
 
     // ── 3. Hover target detection ─────────────────────────────────────────────
 
+    // DESVIACION: de paseo no se apunta a nadie (CameraTour.h).
+    if (CameraTour::Active()) { SelectedCharacter = -1; goto done; }
     if (MouseOnWindow != '\0') goto process_click;
 
     {

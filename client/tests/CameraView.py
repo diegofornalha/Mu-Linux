@@ -12,8 +12,8 @@ import tempfile
 
 from SceneObjectPointer import ROOT, build_and_run, function, read_source
 
-# Lo que usan Camera3D.cpp y MoveMainCamera, sin la primera persona.  También lo usa
-# tests/FirstPerson.py.
+# Lo que usan Camera3D.cpp y MoveMainCamera, sin la primera persona.  También lo usan
+# tests/FirstPerson.py y tests/CameraTour.py.
 SERVICES = r'''
 #include <cmath>
 #include <cstdint>
@@ -31,7 +31,7 @@ void Require(bool ok, const char* what) { if (!ok) { std::printf("FALLA: %s\n", 
 unsigned s_random = 7;
 int Random(int limit) { s_random = s_random * 1103515245u + 12345u; return (int)(s_random >> 16 & 0x7fff) % limit; }
 
-struct OBJECT { char Head[16]; float Position[3], Angle[3]; };
+struct OBJECT { char Head[16]; float Position[3], Angle[3]; BYTE CurrentAction; };
 struct CHARACTER { OBJECT Object; char Dead; bool SafeZone; struct { short Type; } Helper; };
 CHARACTER s_hero{}; char* Hero = reinterpret_cast<char*>(&s_hero);
 CHARACTER* AsCharacter(char* p) { return reinterpret_cast<CHARACTER*>(p); }
@@ -57,7 +57,7 @@ float RequestTerrainHeight(float x, float y)
 }
 struct { int map; int GetCurrentMap() const { return map; } } gMapManager;
 struct { bool wide = true, touch = false; bool IsWide() const { return wide; } bool IsTouchHud() const { return touch; }
-         int GetHeight() const { return 960; } } gWindow;
+         int GetHeight() const { return 960; } int UiXFromPixel(int pixel) const { return pixel / 2; } } gWindow;
 enum { ANTILAG_INTERFACE };
 bool inEvent = false;   // en un aviso del navegador, con el juego en pausa
 int saves = 0;
@@ -76,12 +76,13 @@ struct
     int GetLookSpeed() const { return 5; }
     bool GetAntilag(int) const { return false; }
 } gUserSettings;
-namespace DrawDistance { float range; void Set(float, float, float r) { range = r; } }
-float FarPlaneToGround(float) { return 1.25f; }
+namespace DrawDistance { float x, y, range; void Set(float atX, float atY, float r) { x = atX; y = atY; range = r; } }
+float farGround;
+float FarPlaneToGround(float z) { farGround = z; return 1.25f; }
 
-enum class ClientTextId { CameraView, ViewNormal, ViewNear, ViewFar, ViewFirst, CameraRestored, MouseTurnsOn, MouseTurnsOff };
+enum class ClientTextId { CameraView, ViewNormal, ViewNear, ViewFar, ViewFirst, CameraRestored, MouseTurnsOn, MouseTurnsOff, TourAttacked };
 struct { const char* Get(ClientTextId id) const {
-    static const char* const texts[] = { "Vista: %s", "normal", "cerca", "lejos", "primera", "restaurada", "mouse", "sin mouse" };
+    static const char* const texts[] = { "Vista: %s", "normal", "cerca", "lejos", "primera", "restaurada", "mouse", "sin mouse", "atacado" };
     return texts[(int)id]; } } gClientText;
 char Notice[6 * 264];
 int DAT_07e11d9c;
@@ -123,7 +124,22 @@ namespace FirstPerson
 void BeginStep() { ++begun; }
 void EndStep() { ++ended; }
 bool Showing() { return false; }
+float Weight() { return 0.0f; }
 void ToggleMouse() { ++toggled; }
+}
+'''
+
+# El paseo (tests/CameraTour.py): acá la cámara sigue al héroe.
+TOUR = r'''
+bool touring = false;
+namespace CameraTour
+{
+bool Active() { return touring; }
+bool Showing() { return touring; }
+const float* Focus() { return AsObject(Hero)->Position; }
+void Stop() { touring = false; }
+void Step(float) {}
+void LeaveMap() { touring = false; }
 }
 '''
 
@@ -466,11 +482,11 @@ def plain(path):
     return re.sub(r'^#include "[^\n]*\n', "", text, flags=re.M)
 
 
-def camera(first_person):
-    """Camera3D.cpp y MoveMainCamera; first_person: lo que usan de FirstPerson.h."""
+def camera(first_person, tour=TOUR):
+    """Camera3D.cpp y MoveMainCamera; lo demás: lo que usan de FirstPerson.h y CameraTour.h."""
     math = read_source("src/game/math/Math_LegacyTransforms.cpp")
     return (SERVICES + plain("src/render/CameraView.h") + plain("src/render/FirstPersonLook.h")
-            + function(math, "AngleMatrix") + "\n" + function(math, "VectorIRotate") + "\n" + first_person
+            + function(math, "AngleMatrix") + "\n" + function(math, "VectorIRotate") + "\n" + first_person + tour
             + plain("src/render/Camera3D.h") + plain("src/render/Camera3D.cpp")
             + function(read_source("src/render/Render_WorldHelpers.cpp"), "MoveMainCamera") + "\n")
 

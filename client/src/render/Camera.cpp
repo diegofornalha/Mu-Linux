@@ -3,6 +3,8 @@
 #include "assets/data/ContentCatalog.h"
 #pragma warning(disable: 4554 4244 4700)
 #include "render/Camera.h"
+#include "render/Camera3D.h"
+#include "render/FirstPerson.h"
 #include "render/Materials.h"
 
 // External math helpers are declared in functions.h (included via stdafx.h)
@@ -293,6 +295,14 @@ void __cdecl SetActionObject(int param_1,int param_2,int param_3,int param_4)
 }
 
 
+float Camera_FogWeight()
+{
+    const float eyes = FirstPerson::Weight(), outside = gCamera3D.HorizonWeight();
+    return eyes > outside ? eyes : outside;
+}
+
+float Camera_FogEnd() { return CameraViewFar * 0.85f; }
+
 // FUN_005113F0 @ 0x005113F0 — Camera_ProjectWorldToScreen (World_ToScreen)
 // Projects a 3D world-space point to 2D screen pixel coordinates (640×480 logical).
 // param_1: world xyz (float[3])
@@ -311,8 +321,10 @@ void __cdecl Camera_ProjectWorldToScreen(float *param_1,int *param_2,int *param_
 
   // Perspective divide (eye-space → NDC → window pixels)
   // DESVIACION: IDA sólo descarta el 0; lo que queda detrás de la cámara (primera
-  // persona, o la cámara baja) salía espejado en la pantalla.
-  if (TPos[2] >= 0.0f) { *param_2 = -1000; *param_3 = -1000; return; }
+  // persona, o la cámara baja) salía espejado en la pantalla.  Y en el mapa, lo que no
+  // llega a dibujarse o tapa la niebla dejaba el nombre y la barra de vida flotando.
+  const float seen = SceneFlag == 5 ? CameraViewFar + (Camera_FogEnd() - CameraViewFar) * Camera_FogWeight() : 1.0e9f;
+  if (TPos[2] >= 0.0f || -TPos[2] > seen) { *param_2 = -1000; *param_3 = -1000; return; }
   float invZ = 1.0f / TPos[2];
   int sx = (int)ViewportCenterX - (int)(TPos[0] * invZ / PerspectiveX);
   int sy = (int)ViewportCenterY + (int)(TPos[1] * invZ / PerspectiveY);

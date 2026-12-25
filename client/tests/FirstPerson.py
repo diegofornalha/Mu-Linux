@@ -2,8 +2,8 @@
 """Primera persona: la cámara entra y sale de los ojos sin tocar la de siempre.
 
 Compila src/render/FirstPerson.cpp, src/render/Camera3D.cpp y la MoveMainCamera de
-producción; el mapa, el héroe, el mouse y el reloj son dobles.  También el mouse y las
-flechas girando la cámara de afuera, que salen de acá.
+producción; el mapa, el héroe, el mouse, el reloj y el paseo son dobles.  También el mouse
+y las flechas girando la cámara de afuera, que salen de acá.
 """
 import argparse
 from pathlib import Path
@@ -356,6 +356,37 @@ void Outside()
     Require(!input.wanted, "al volver a entrar lo toma solo");
 }
 
+// De paseo (CameraTour.h) el mouse gira la cámara de afuera, pero suelto espera un click,
+// como en primera persona.
+void Tour()
+{
+    PlaceHero(9000.0f, 9000.0f, 170.0f);
+    gCamera3D.SetView(CameraView::Far); Run(80);
+    MouseX = 77; MouseY = 55;
+    touring = true; Run(2);
+    Require(FirstPerson::Aiming() && !FirstPerson::TakesClick() && !FirstPerson::WaitsClick(), "el paseo no toma el mouse");
+    const float yaw = CameraAngle[2];
+    input.x = 100.0f; Step();
+    Require(std::fabs(Shortest(yaw, CameraAngle[2]) - 10.0f) < 0.001f, "el mouse no gira el paseo");
+    Step(true);
+    Require(!FirstPerson::Aiming() && MouseX == 77 && MouseY == 55 && !FirstPerson::WaitsClick() && !FirstPerson::TakesClick(), "la ventana no soltó el cursor");
+    Run(2); Require(FirstPerson::Aiming(), "al cerrar la ventana no sigue");
+    // Esc, y la X: un click o la X lo vuelven a tomar, y el paseo sigue.
+    input.locked = false; Run(50);
+    Require(!FirstPerson::Aiming() && FirstPerson::WaitsClick() && gCamera3D.MouseTurns() && MouseX == 77, "Esc no lo suelta");
+    Require(FirstPerson::TakesClick(), "el click no lo vuelve a tomar");
+    Step(); Require(FirstPerson::Aiming(), "no volvió a girar con el click");
+    gCamera3D.ToggleMouse(); Run(50); Require(!FirstPerson::Aiming() && FirstPerson::WaitsClick(), "la X no suelta el cursor");
+    gCamera3D.ToggleMouse(); Run(2); Require(FirstPerson::Aiming(), "la X no lo vuelve a tomar");
+    // Al terminar queda como antes de empezar: suelto, o con la X.
+    touring = false; Run(2);
+    Require(!FirstPerson::Aiming() && !input.wanted && MouseX == 77 && !FirstPerson::WaitsClick(), "el paseo se queda con el mouse");
+    gCamera3D.ToggleMouse(); Run(2); touring = true; Run(2); touring = false; Run(2);
+    Require(FirstPerson::Aiming() && gCamera3D.MouseTurns(), "el paseo apaga la X");
+    gCamera3D.ToggleMouse(); Run(2);
+    Require(!FirstPerson::Aiming(), "la X no la apaga");
+}
+
 void Targets()
 {
     using FirstPersonLook::TargetCost;
@@ -422,6 +453,7 @@ int main()
     Interruptions();
     Mouse();
     Outside();
+    Tour();
     Targets();
     Effects();
     Glows();

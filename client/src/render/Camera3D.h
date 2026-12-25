@@ -13,6 +13,8 @@
 // ángulo de siempre al llegar a la vista normal con Z o desde Opciones, o con F11.
 //
 // El giro es CameraAngle[2], como en el original: de ahí sale hacia dónde se camina.
+//
+// DESVIACION: en la vista de lejos la Q la suelta del héroe para pasear (CameraTour.h).
 
 #include "render/CameraView.h"
 
@@ -43,7 +45,7 @@ public:
     void TurnByKeys(Turn turn) { m_Keys = turn; }
     // Tecla X: el mouse gira la cámara, o vuelve a ser el cursor.
     void ToggleMouse();
-    bool MouseTurns();                  // fuera de la primera persona
+    bool MouseTurns();                  // fuera de la primera persona; de paseo, siempre
     void StopMouse() { m_MouseTurns = false; }
     // Botón del medio.
     void BeginDrag(int x, int y);
@@ -51,6 +53,12 @@ public:
     void EndDrag() { m_Dragging = false; }
     void Restore();                     // F11
     void LeaveMap();
+    // El paseo la gira y la acerca sin guardarlo, y al terminar queda como estaba: de a
+    // poco, o de golpe.
+    void BeginTour();
+    void EndTour(bool atOnce);
+    // El CameraAngle[2] que vale para caminar: volviendo a un ángulo, ése.
+    float ControlYaw() const;
 
     // Un paso de la transición y del giro, y lo que se suma a la cámara.  Lo llama
     // MoveMainCamera, una vez por paso de simulación, y con eso Place la ubica.
@@ -65,7 +73,10 @@ private:
     void LoadView();
     void SaveView() const;
     void StepTurn();
+    void StepRise();
     void Add(Turn turn);
+    void ReturnTo(float yaw, float tilt);
+    float RiseAt(float zoom, float tilt) const;
     CameraView::Offset OffsetAt(float zoom, float tilt) const;
 
     float m_Zoom     = 0.0f;    // el de ahora; 0: todavía no se leyó Config.ini
@@ -74,6 +85,7 @@ private:
     int   m_Notches = 0;        // de la rueda, todavía sin atender
     bool  m_ZoomByWheel = false;
     bool  m_First    = false;   // primera persona; m_Zoom sigue siendo el de afuera
+    float m_TourZoom = 0.0f;    // de paseo, el m_ZoomGoal que había; si no, 0
 
     float m_Yaw  = 0.0f;        // el CameraAngle[2] del paso
     float m_Tilt = 0.0f;        // CameraView::Tilted
@@ -81,7 +93,11 @@ private:
     Turn  m_Mouse;              // desde el último paso
     Turn  m_Step;               // lo que giraron las teclas, o la vuelta, en ese paso
     bool  m_Moved     = false;  // en ese paso giró
-    bool  m_Returning = false;  // va hacia el ángulo de siempre
+    bool  m_Returning = false;  // va hacia un ángulo: el de siempre, o el de antes del paseo
+    float m_GoalYaw = 0.0f, m_GoalTilt = 0.0f;
+    // Lo que la levanta el terreno en el paseo, y hasta que se acomoda al volver.
+    bool  m_RisesSlowly = false;
+    float m_RiseBefore = 0.0f, m_Rise = 0.0f;
     float m_HorizonBefore = 0.0f, m_Horizon = 0.0f;
     bool  m_MouseTurns = false;
     bool  m_Dragging = false;
