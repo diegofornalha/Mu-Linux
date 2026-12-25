@@ -329,15 +329,18 @@ void Targets()
     Require(TargetCost(5, 0, 90) < TargetCost(0, 5, 90) || TargetCost(0, 5, 90) < 0, "no gira con la vista");
 }
 
-// Lo que nace en el héroe y se aleja no se ve pegado a los ojos, y aparece sin saltos.
+// Lo que rodea al héroe no llena la pantalla de luz, y lo que nace en él y se va no es
+// una pared pegada a los ojos.  De lejos, como siempre, y sin saltos en el medio.
 void Effects()
 {
-    float last = 0.0f;
-    Require(FirstPersonLook::Shown(0) == 0 && FirstPersonLook::Shown(400) == 1, "tapa la vista, o no se ve");
-    for (float d = 0; d <= 400; d += 10) {
-        const float shown = FirstPersonLook::Shown(d);
-        Require(shown >= last && shown - last <= 0.11f, "aparece de golpe");
-        last = shown;
+    using FirstPersonLook::LightLimit;
+    Require(LightLimit(0, true) == 0 && LightLimit(50, true) == 0, "una pared delante de los ojos");
+    Require(LightLimit(0, false) > 0 && LightLimit(150, false) < 0.5f, "se pierde, o la pantalla queda en blanco");
+    for (bool leaves : { false, true }) {
+        Require(LightLimit(300, leaves) > 5.9f || leaves, "tapado de lejos");
+        Require(LightLimit(700, leaves) > 5.9f, "tapado de lejos");
+        for (float d = 0; d < 290; d += 10)
+            Require(LightLimit(d + 10, leaves) >= LightLimit(d, leaves) && LightLimit(d + 10, leaves) - LightLimit(d, leaves) < 0.2f, "aparece de golpe");
     }
 }
 

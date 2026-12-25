@@ -18,12 +18,15 @@ constexpr float InsideBody = 0.86f;
 constexpr float FollowAlong = 0.4f, FollowUp = 0.3f;
 // Un brillo más cerca que esto tapa la vista.
 constexpr float NearestGlow = 70.0f;
-// Un efecto que nace en el héroe y se aleja, como el tornado del Twister, tan cerca
-// es una pared: cuánto se ve, 0..1, a esta distancia de los ojos.
-inline float Shown(float distance)
+// Tope de la luz de un efecto según a cuánto está su centro de los ojos.  Los skills en
+// área rodean al héroe con anillos de luz pensados para verse de arriba: desde adentro
+// dejarían la pantalla en blanco.  leaves: el que nace en el héroe y se va, como el
+// tornado del Twister; pegado a los ojos es una pared, y aparece al alejarse.
+inline float LightLimit(float distance, bool leaves)
 {
-    const float t = (distance - 60.0f) * 0.01f;
-    return t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+    const float shown = distance < 60.0f ? 0.0f : (distance - 60.0f) * 0.01f;
+    const float around = distance <= 150.0f ? 0.3f : distance < 300.0f ? 0.3f + (distance - 150.0f) * 0.018f : 1000.0f;
+    return leaves && shown < around ? shown : around;
 }
 
 // CameraAngle[0]: 0 mira derecho hacia abajo y -90 al horizonte.

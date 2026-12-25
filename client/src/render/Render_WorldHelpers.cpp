@@ -984,17 +984,16 @@ void __cdecl EffectPool_RenderAll(void)
         // del agua (Entity_RenderTamachan).
         if (type == MODEL_TAMA && Water_TamachanLift((const char*)(v0 - 10)) > 0.0f) continue;
 
-        // DESVIACION: el tornado del Twister nace en el héroe.  En primera persona
-        // aparece de a poco al alejarse, y no como una pared delante de los ojos.
-        if (type == MODEL_STORM) {
-            OBJECT* storm = AsObject(v0 - 10);
-            const float shown = FirstPerson::Shown(storm->Position), light = storm->BlendMeshLight;
-            if (shown <= 0.0f) continue;
-            if (shown < 1.0f) storm->BlendMeshLight = (light < 1.0f ? light : 1.0f) * shown;
-            Entity_PrepareRender((unsigned char*)(v0 - 10), 0, 0, 0);
-            storm->BlendMeshLight = light;
-            continue;
-        }
+        // DESVIACION: en primera persona, lo que rodea al héroe no deja la pantalla en
+        // blanco: su luz tiene un tope mientras se dibuja.
+        struct Restore {
+            OBJECT* effect;
+            float light;
+            ~Restore() { effect->BlendMeshLight = light; }
+        } restore = { AsObject(v0 - 10), AsObject(v0 - 10)->BlendMeshLight };
+        const float limit = FirstPerson::LightLimit(restore.effect->Position, type == MODEL_STORM);
+        if (limit <= 0.0f) continue;
+        if (restore.light > limit) restore.effect->BlendMeshLight = limit;
 
         // Types 182, 185, 260-263, 268, 190-268, 568: standard entity render.
         if (type == 182 || type == 185 || type == 568 ||
