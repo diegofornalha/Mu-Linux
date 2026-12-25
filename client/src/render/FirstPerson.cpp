@@ -120,6 +120,13 @@ bool FirstPerson::HidesGlow(const void* owner, const float* position)
     return dx * dx + dy * dy + dz * dz < NearestGlow * NearestGlow;
 }
 
+float FirstPerson::Shown(const float* position)
+{
+    if (!Inside()) return 1.0f;
+    const float dx = position[0] - CameraPosition[0], dy = position[1] - CameraPosition[1];
+    return FirstPersonLook::Shown(sqrtf(dx * dx + dy * dy));
+}
+
 bool FirstPerson::PlaceOwnNumber(float* position)
 {
     if (!Inside() || !Hero) return false;

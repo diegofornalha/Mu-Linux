@@ -2,6 +2,7 @@
 #include "render/Gfx.h"
 #include "platform/Text.h"
 #include "ui/HealthBar.h"
+#include "render/FirstPerson.h"
 #include "app/config/UserSettings.h"
 #include "game/entity/EntityView.h"
 
@@ -86,7 +87,7 @@ const Proto::PMSG_HEALTH_BAR* CHealthBar::FindEntity(const BYTE* entity) const
 namespace {
 struct HealthBarLayout {
     static constexpr int Width = 70, Height = 6, LabelOffset = 10;   // el alto de la letra
-    static constexpr float WorldOffset = 100.0f;
+    static constexpr float WorldOffset = 100.0f, EyesOffset = 30.0f;   // desde los ojos, 100 queda muy por encima
     static constexpr int TargetX = 220, TargetY = 10, TargetWidth = 200, TargetHeight = 12;
 };
 
@@ -128,12 +129,14 @@ void CHealthBar::DrawViewport() const
 {
     if (SceneFlag != 5 || gUserSettings.GetDeleteHealthBar() || !CharactersClient) return;
     const BYTE* base = (const BYTE*)(uintptr_t)CharactersClient;
+    const float offset = HealthBarLayout::WorldOffset
+        + (HealthBarLayout::EyesOffset - HealthBarLayout::WorldOffset) * FirstPerson::Weight();
     for (int i = 0; i < EntityView::Capacity; ++i) {
         const BYTE* entity = base + i * EntityView::Stride;
         const auto* bar = FindEntity(entity);
         if (!bar) continue;
         const EntityView view(entity);
-        float position[3] = { view.X(), view.Y(), view.Z() + view.Height() + HealthBarLayout::WorldOffset };
+        float position[3] = { view.X(), view.Y(), view.Z() + view.Height() + offset };
         int x, y;
         Camera_ProjectWorldToScreen(position, &x, &y);
         // DESVIACION: el tamaño sigue a la distancia de la cámara (el DLL lo

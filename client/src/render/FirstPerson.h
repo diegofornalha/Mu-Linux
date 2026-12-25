@@ -20,6 +20,8 @@ bool Showing();
 bool Inside();
 // Un brillo suyo, o pegado a los ojos: taparía toda la vista.
 bool HidesGlow(const void* owner, const float* position);
+// Cuánto se ve un efecto que nace en el héroe y se aleja, 0..1.
+float Shown(const float* position);
 // El mouse mira: MouseX/MouseY están en la mira.
 bool Aiming();
 // Cuánto de la cámara es la de los ojos, 0..1, en el cuadro que se dibuja.

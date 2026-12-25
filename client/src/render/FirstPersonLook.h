@@ -18,6 +18,13 @@ constexpr float InsideBody = 0.86f;
 constexpr float FollowAlong = 0.4f, FollowUp = 0.3f;
 // Un brillo más cerca que esto tapa la vista.
 constexpr float NearestGlow = 70.0f;
+// Un efecto que nace en el héroe y se aleja, como el tornado del Twister, tan cerca
+// es una pared: cuánto se ve, 0..1, a esta distancia de los ojos.
+inline float Shown(float distance)
+{
+    const float t = (distance - 60.0f) * 0.01f;
+    return t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+}
 
 // CameraAngle[0]: 0 mira derecho hacia abajo y -90 al horizonte.
 inline float Pitch(float down) { return down - 90.0f; }
