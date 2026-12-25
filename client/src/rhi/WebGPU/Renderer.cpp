@@ -210,10 +210,11 @@ fn shadowFactor(world: vec3f) -> f32 {
 // Hacia el sol, como la sombra (ShadowLight: la luz viaja hacia (-0.5, 0, -1)).
 const SunDirection = vec3f(0.447, 0.0, 0.894);
 // La sombra le saca a una malla la luz del sol. Al lado que no lo mira ya no le
-// llega (BodyShading.h): sombrearlo otra vez lo dejaba negro.
+// llega (BodyShading.h): sombrearlo otra vez lo dejaba negro.  Con la claridad en
+// "original" (1) queda como estaba.
 fn sunShade(world: vec3f, normal: vec3f) -> f32 {
     let length2 = dot(normal, normal);
-    if (length2 < 1e-6) { return shadowFactor(world); }
+    if (length2 < 1e-6 || shadow.lighting.w <= 1.0) { return shadowFactor(world); }
     let facing = smoothstep(-0.1, 0.35, dot(normal, SunDirection) * inverseSqrt(length2));
     return mix(1.0, shadowFactor(world), facing);
 }
