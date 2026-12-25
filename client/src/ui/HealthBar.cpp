@@ -129,14 +129,16 @@ void CHealthBar::DrawViewport() const
 {
     if (SceneFlag != 5 || gUserSettings.GetDeleteHealthBar() || !CharactersClient) return;
     const BYTE* base = (const BYTE*)(uintptr_t)CharactersClient;
-    const float offset = HealthBarLayout::WorldOffset
-        + (HealthBarLayout::EyesOffset - HealthBarLayout::WorldOffset) * FirstPerson::Weight();
+    const float eyes = FirstPerson::Weight();
+    const float offset = HealthBarLayout::WorldOffset + (HealthBarLayout::EyesOffset - HealthBarLayout::WorldOffset) * eyes;
     for (int i = 0; i < EntityView::Capacity; ++i) {
         const BYTE* entity = base + i * EntityView::Stride;
         const auto* bar = FindEntity(entity);
         if (!bar) continue;
         const EntityView view(entity);
-        float position[3] = { view.X(), view.Y(), view.Z() + view.Height() + offset };
+        // Height es el mismo para el chico y para el gigante: con tan poco margen, cuenta el tamaño.
+        const float grown = view.Scale() > 1.0f ? 1.0f + (view.Scale() - 1.0f) * eyes : 1.0f;
+        float position[3] = { view.X(), view.Y(), view.Z() + view.Height() * grown + offset };
         int x, y;
         Camera_ProjectWorldToScreen(position, &x, &y);
         // DESVIACION: el tamaño sigue a la distancia de la cámara (el DLL lo

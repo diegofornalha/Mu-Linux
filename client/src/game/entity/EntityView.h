@@ -25,6 +25,7 @@ public:
     float Y() const { return Character()->Object.Position[1]; }
     float Z() const { return Character()->Object.Position[2]; }
     float Height() const { return Character()->Object.BoundingBoxMax[2]; }
+    float Scale() const { return Character()->Object.Scale; }
 private:
     const CHARACTER* Character() const { return AsCharacter(m_Data); }
     const BYTE* m_Data;
