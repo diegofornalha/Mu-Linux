@@ -125,6 +125,10 @@ void CCamera3D::NextView()
     SetView(view);
     char text[96];
     Platform::TextFormatSecure(text, gClientText.Get(ClientTextId::CameraView), gClientText.Get(names[view]));
+    // Pasando por varias, el aviso nuevo reemplaza al anterior: no se apilan.
+    static char s_shown[sizeof(text)] = "";
+    if (DAT_07e11d9c > 0 && DAT_07e11d9c <= 6 && strcmp(&Notice[264 * (DAT_07e11d9c - 1)], s_shown) == 0) --DAT_07e11d9c;
+    strcpy(s_shown, text);
     UI_AddNotice(text, 1);
 }
 
