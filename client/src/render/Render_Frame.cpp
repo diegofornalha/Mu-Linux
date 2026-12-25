@@ -586,7 +586,7 @@ void Render_Scene3D(void)
         light.gain = dynamicLights > 0 ? lightLook.gain[lightMode] : 0.0f;
         light.base = dynamicLights > 0 ? lightLook.base[lightMode] : 1.0f;
         light.radius = lightLook.radius[lightMode];
-        light.brightness = brightness;
+        light.brightness = 1.0f + (brightness - 1.0f) * lightLook.lift;
         light.caustics = underwater ? lightLook.caustics : 0.0f;
         light.sunShadow = lightLook.sunShadow;
         light.shadowSoftness = lightLook.shadowSoftness;

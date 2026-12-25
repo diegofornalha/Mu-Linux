@@ -208,7 +208,7 @@ void __cdecl Skeleton_Transform(void* this_, float* boneMatrices, float* param_2
                 (const float*)(uintptr_t)param_1,_DAT_005597c8,*(float*)&((BMD*)(uintptr_t)(this_))->BodyScale,
                 {*(float*)&((BMD*)(uintptr_t)(this_))->BodyOrigin[0],*(float*)&((BMD*)(uintptr_t)(this_))->BodyOrigin[1],*(float*)&((BMD*)(uintptr_t)(this_))->BodyOrigin[2]},
                 {local_54[6],local_54[7],local_54[8]},
-                {shading[0],shading[1],shading[2]},
+                {shading[0],shading[1],shading[2],shading[3]},
                 _DAT_005597c8==1.0f,param_5!='\0',*(char*)&((BMD*)(uintptr_t)(this_))->LightEnable!='\0'};
             auto& workers=TransformWorkers::SharedTeam();
             workers.Run(transformCount,&batch,TransformMath::Run);
@@ -328,9 +328,10 @@ void __cdecl Skeleton_Transform(void* this_, float* boneMatrices, float* param_2
             if (*(char*)&((BMD*)(uintptr_t)(this_))->LightEnable != '\0') {
                 // dot(transformed_light_dir, transformed_normal):
                 // Ghidra local_38 == local_54[7] (Y), local_34 == local_54[8] (Z).
-                float lit = (local_54[7] * pfNrmBase[1] + local_54[6] * pfNrmBase[0] + local_54[8] * pfNrmBase[2])
-                            * shading[0] + shading[1];
-                if (lit < shading[2]) lit = shading[2];
+                const float facing = local_54[7] * pfNrmBase[1] + local_54[6] * pfNrmBase[0] + local_54[8] * pfNrmBase[2];
+                const float floor = facing * shading[3] + shading[2];
+                float lit = facing * shading[0] + shading[1];
+                if (lit < floor) lit = floor;
                 *local_68 = lit;
             }
             local_68++;       // light buffer += 1 float

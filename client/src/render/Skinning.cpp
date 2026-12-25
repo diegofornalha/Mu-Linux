@@ -11,7 +11,7 @@ const void* poseModel=nullptr;
 std::vector<float> palette;
 std::vector<Pose::Mesh> poseMeshes;
 std::size_t poseMeshCount=0;
-float rotationScale=1,bodyScale=1,origin[3]{},direction[3]{},coefficients[3]{};
+float rotationScale=1,bodyScale=1,origin[3]{},direction[3]{},coefficients[4]{};
 unsigned long long revision=0;
 }
 void Invalidate() { poseModel=nullptr; }
@@ -21,7 +21,7 @@ void Capture(const void* model,const float* bones,int boneCount,float rotation,f
     Invalidate();if(!model || !bones || boneCount<=0) return;
     palette.assign(bones,bones+std::size_t(boneCount)*12);rotationScale=rotation;bodyScale=scale;
     std::copy(translation,translation+3,origin);std::copy(lightDirection,lightDirection+3,direction);
-    std::copy(lightCoefficients,lightCoefficients+3,coefficients);
+    std::copy(lightCoefficients,lightCoefficients+4,coefficients);
     // DESVIACION: conservar capacidad por orden de malla entre objetos.
     // No liberar y recrear todos los vectores al cambiar de modelo.
     if(poseMeshes.size()<count) poseMeshes.resize(count);

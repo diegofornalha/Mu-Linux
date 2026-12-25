@@ -15,7 +15,7 @@ struct Batch {
     const Mesh* meshes;
     std::size_t meshCount;
     const float* bones;
-    float rotationScale, bodyScale, origin[3], direction[3], coefficients[3];
+    float rotationScale, bodyScale, origin[3], direction[3], coefficients[4];   // BodyShading.h
     bool directTransform, translate, lighting;
 };
 // IDA: VectorRotate 0x004FA0B0 / VectorTransform 0x004FA170.
@@ -59,9 +59,10 @@ inline void Run(void* context, std::size_t begin, std::size_t end) {
             auto* out=mesh.rotatedNormals+i*3;
             Rotate(reinterpret_cast<const float*>(raw+4),m,out);
             if(b.lighting) {
-                float lit=(b.direction[1]*out[1]+b.direction[0]*out[0]+b.direction[2]*out[2])
-                    *b.coefficients[0]+b.coefficients[1];
-                if(lit<b.coefficients[2]) lit=b.coefficients[2];
+                const float facing=b.direction[1]*out[1]+b.direction[0]*out[0]+b.direction[2]*out[2];
+                const float floor=facing*b.coefficients[3]+b.coefficients[2];
+                float lit=facing*b.coefficients[0]+b.coefficients[1];
+                if(lit<floor) lit=floor;
                 mesh.light[i]=lit;
             }
         }

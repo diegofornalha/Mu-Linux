@@ -36,7 +36,7 @@ GLint paletteBase=0,paletteBaseLocation=0;
 GLuint program=0,array=0,buffer=0,boneBuffer=0,boneTexture=0;
 bool failed=false,layoutReady=false,paletteBound=false,uniformsReady=false;
 GLint savedTextureBuffer=0,savedTexture=0,lastLight=-1;
-float lastScales[2]{},lastOrigin[3]{},lastDirection[3]{},lastCoefficients[3]{},lastBodyLight[3]{},lastOffset[2]{};
+float lastScales[2]{},lastOrigin[3]{},lastDirection[3]{},lastCoefficients[4]{},lastBodyLight[3]{},lastOffset[2]{};
 void RestorePalette() {
     GLint active;glGetIntegerv(GL_ACTIVE_TEXTURE,&active);
     glActiveTexture(GL_TEXTURE1);RenderProfileGL::ObserveTexture(GL_TEXTURE_BUFFER,savedTexture);glBindTexture(GL_TEXTURE_BUFFER,savedTexture);
@@ -45,6 +45,11 @@ void RestorePalette() {
 void SetVector(GLint location,const float* value,float* previous) {
     if(!uniformsReady || std::memcmp(value,previous,3*sizeof(float))) {
         glUniform3fv(location,1,value);std::copy(value,value+3,previous);
+    }
+}
+void SetVector4(GLint location,const float* value,float* previous) {
+    if(!uniformsReady || std::memcmp(value,previous,4*sizeof(float))) {
+        glUniform4fv(location,1,value);std::copy(value,value+4,previous);
     }
 }
 GLint paletteLocation,scalesLocation,originLocation,directionLocation,coefficientsLocation,bodyLightLocation,lightLocation,offsetLocation,shadowLocation,shadowOriginLocation;
@@ -63,7 +68,7 @@ uniform int paletteBase;
 uniform vec2 scales;
 uniform vec3 origin;
 uniform vec3 direction;
-uniform vec3 coefficients;
+uniform vec4 coefficients;
 uniform vec3 bodyLight;
 uniform bool useLight;
 uniform vec2 uvOffset;
@@ -87,7 +92,8 @@ void main() {
     vec4 color=aColor;
     if(useLight) {
         vec3 normal=rotateBone(rawNormal.xyz,int(rawNormal.w));
-        float light=max((direction.y*normal.y+direction.x*normal.x+direction.z*normal.z)*coefficients.x+coefficients.y,coefficients.z);
+        float facing=direction.y*normal.y+direction.x*normal.x+direction.z*normal.z;
+        float light=max(facing*coefficients.x+coefficients.y,facing*coefficients.w+coefficients.z);
         color.rgb=light*bodyLight;
     }
     vColor=clamp(color,0.0,1.0);
@@ -160,7 +166,7 @@ void SetUniforms(bool gpuLight,const float* bodyLight,const float* offset,const 
         glUniform2f(scalesLocation,scales[0],scales[1]);std::copy(scales,scales+2,lastScales);
     }
     SetVector(originLocation,Pose::Origin(),lastOrigin);SetVector(directionLocation,Pose::Direction(),lastDirection);
-    SetVector(coefficientsLocation,Pose::Coefficients(),lastCoefficients);SetVector(bodyLightLocation,bodyLight,lastBodyLight);
+    SetVector4(coefficientsLocation,Pose::Coefficients(),lastCoefficients);SetVector(bodyLightLocation,bodyLight,lastBodyLight);
     if(lastLight!=int(gpuLight)) { glUniform1i(lightLocation,gpuLight?1:0);lastLight=int(gpuLight); }
     if(!uniformsReady || std::memcmp(lastOffset,offset,sizeof(lastOffset))) {
         glUniform2f(offsetLocation,offset[0],offset[1]);std::copy(offset,offset+2,lastOffset);

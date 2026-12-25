@@ -143,7 +143,8 @@ fn skinPosition(p0: vec3f, b: i32) -> vec3f {
     var color = skin.color;
     if ((skin.flags & 1u) != 0u) {
         let n = rotateBone(normal.xyz, i32(normal.w));
-        let light = max((skin.direction.y * n.y + skin.direction.x * n.x + skin.direction.z * n.z) * skin.coefficients.x + skin.coefficients.y, skin.coefficients.z);
+        let facing = skin.direction.y * n.y + skin.direction.x * n.x + skin.direction.z * n.z;
+        let light = max(facing * skin.coefficients.x + skin.coefficients.y, facing * skin.coefficients.w + skin.coefficients.z);
         color = vec4f(light * skin.bodyLight.xyz, color.a);
     }
     var uv = skin.uv;
@@ -1385,7 +1386,7 @@ bool DrawResidentMesh(const void* key, MeshTopology::Mesh& topology, const Skinn
     skin.scales[0] = Skinning::Pose::RotationScale(); skin.scales[1] = Skinning::Pose::BodyScale();
     std::memcpy(skin.origin, Skinning::Pose::Origin(), 3 * sizeof(float));
     std::memcpy(skin.direction, Skinning::Pose::Direction(), 3 * sizeof(float));
-    std::memcpy(skin.coefficients, Skinning::Pose::Coefficients(), 3 * sizeof(float));
+    std::memcpy(skin.coefficients, Skinning::Pose::Coefficients(), 4 * sizeof(float));
     if (d.bodyLight) std::memcpy(skin.bodyLight, d.bodyLight, 3 * sizeof(float));
     skin.uvOffset[0] = d.uOffset; skin.uvOffset[1] = d.vOffset;
     if (d.shadow && d.shadowOrigin) std::memcpy(skin.shadowOrigin, d.shadowOrigin, 3 * sizeof(float));

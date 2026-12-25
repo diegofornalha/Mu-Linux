@@ -36,6 +36,7 @@
 #   clouds, rain            nubes (0 despejado, 1 cubierto) y tormenta (0..1)
 #   sun_shadow              cuánto se ve la sombra del sol (1 = normal)
 #   shadow_softness         ancho del borde de la sombra (1 = normal)
+#   lift                    cuánto aclara la opción de claridad (1 = normal; más si es oscuro)
 #   base, gain, radius      por modo de luces dinámicas [suaves, contrastadas]: luz del
 #                           0.97k, intensidad y alcance de las luces por píxel
 #   bloom                   multiplica el resplandor [suaves, contrastadas]

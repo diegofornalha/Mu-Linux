@@ -305,12 +305,12 @@ float Camera_FogWeight()
 float Camera_FogEnd() { return CameraViewFar * 0.85f; }
 
 // A la mitad del alcance normal, también con el ampliado (distancia de dibujado); desde los
-// ojos, un poco antes.  El agua de Atlans oscurece desde los mismos ojos.
+// ojos, un poco antes.  El agua de Atlans, desde los ojos, oscurece ya a 9 casillas.
 float Camera_FogStart()
 {
     const float eyes = FirstPerson::Weight();
     const float start = CameraViewFar / gUserSettings.DrawDistanceScale() * (0.5f - 0.1f * eyes);
-    return gMapManager.GetCurrentMap() == MAP_ATLANS ? start + (300.0f - start) * eyes : start;
+    return gMapManager.GetCurrentMap() == MAP_ATLANS ? start + (900.0f - start) * eyes : start;
 }
 
 // La cuenta del shader (Gfx::Atmosphere) con las densidades de Render_Scene3D; bajo el agua,

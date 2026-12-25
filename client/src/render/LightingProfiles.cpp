@@ -25,9 +25,10 @@ Look Interior()
     l.sky = 0.0f;
     l.sunShadow = 0.45f;
     l.shadowSoftness = 2.5f;
-    l.base[0] = 0.92f; l.base[1] = 0.62f;
+    l.base[0] = 1.0f; l.base[1] = 0.80f;
     l.gain[0] = 1.2f; l.gain[1] = 2.0f;
     l.radius[0] = 1.4f; l.radius[1] = 1.8f;
+    l.lift = 2.2f;
     return l;
 }
 
@@ -49,8 +50,12 @@ Look Default(int map)
         return Sky(h, z, s, 0.35f);
     }
     case MAP_DUNGEON:
-    case MAP_LOST_TOWER:
         return Interior();
+    case MAP_LOST_TOWER: {   // la más oscura: el suelo está al 5 % de luz
+        Look l = Interior();
+        l.lift = 3.7f;
+        return l;
+    }
     case MAP_DEVIAS: {     // frío, nublado
         const float h[3] = {0.76f, 0.80f, 0.86f}, z[3] = {0.42f, 0.52f, 0.66f}, s[3] = {0.95f, 0.95f, 1.0f};
         Look l = Sky(h, z, s, 0.65f);
@@ -139,6 +144,7 @@ void Apply(const Fields& fields, Look& l, int map)
         else if (key == "rain") ok = TomlLines::ParseFloat(value, l.rain);
         else if (key == "sun_shadow") ok = TomlLines::ParseFloat(value, l.sunShadow);
         else if (key == "shadow_softness") ok = TomlLines::ParseFloat(value, l.shadowSoftness);
+        else if (key == "lift") ok = TomlLines::ParseFloat(value, l.lift);
         else if (key == "caustics") ok = TomlLines::ParseFloat(value, l.caustics);
         else if (key == "rays") ok = TomlLines::ParseFloat(value, l.rays);
         else if (key == "base") ok = ParseVec(value, l.base, 2);

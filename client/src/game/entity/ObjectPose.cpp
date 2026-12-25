@@ -289,7 +289,8 @@ struct PreparedBones {
     std::vector<PreparedMesh> meshes;
     std::vector<TransformMath::Mesh> transforms;
     std::array<bool,200> usedBones{};
-    std::array<float,3> direction{},coefficients{};
+    std::array<float,3> direction{};
+    std::array<float,4> coefficients{};
     int boneCount=0;
     bool geometry=false;
     bool valid=false, writesParent=false;
@@ -324,7 +325,7 @@ void PrepareRange(void*,std::size_t begin,std::size_t end) {
             TransformMath::Batch batch{p.transforms.data(),p.transforms.size(),p.bones.data(),
                 1.f,model->BodyScale,{model->BodyOrigin[0],model->BodyOrigin[1],model->BodyOrigin[2]},
                 {p.direction[0],p.direction[1],p.direction[2]},
-                {p.coefficients[0],p.coefficients[1],p.coefficients[2]},1.f==1.0f,true,model->LightEnable!=0};
+                {p.coefficients[0],p.coefficients[1],p.coefficients[2],p.coefficients[3]},1.f==1.0f,true,model->LightEnable!=0};
             std::size_t count=0;
             for(const auto& mesh:p.transforms)count+=mesh.vertexCount+mesh.normalCount;
             TransformMath::Run(&batch,0,count);
@@ -436,7 +437,7 @@ void ObjectPose_BeginBatch() {
         if(fresh) { frozen.geometry=p.geometry;frozen.usedBones=p.usedBones; }
         if(o->Type!=0x145 && o->Type!=0xe1) AsModel(p.model.data())->LightEnable=o->LightEnable;
         const float* shading=BodyShading::Coefficients();
-        p.coefficients={shading[0],shading[1],shading[2]};
+        p.coefficients={shading[0],shading[1],shading[2],shading[3]};
         jobs.push_back(&p);
         actualBones+=p.boneCount;
         if(p.geometry) for(const auto& mesh:p.transforms) actualVertices+=mesh.vertexCount+mesh.normalCount;
@@ -495,7 +496,7 @@ bool ObjectPose_RestoreGeometry(void* model,const float* bones,float rotationSca
     if(p.originalModel!=model) return false;
     const BMD* current=AsModel(model);
     if(memcmp(&current->BodyScale,&AsModel(p.model.data())->BodyScale,16) || current->LightEnable!=AsModel(p.model.data())->LightEnable ||
-       memcmp(direction,p.direction.data(),12) || memcmp(coefficients,p.coefficients.data(),12) ||
+       memcmp(direction,p.direction.data(),12) || memcmp(coefficients,p.coefficients.data(),16) ||
        memcmp(&current->Meshs,&AsModel(p.model.data())->Meshs,sizeof(current->Meshs)) || current->NumMeshs!=(int)p.meshes.size()) return false;
     for(int i=0;i<p.boneCount;++i)
         if(p.usedBones[i] && memcmp(bones+i*12,p.bones.data()+i*12,48)) return false;
