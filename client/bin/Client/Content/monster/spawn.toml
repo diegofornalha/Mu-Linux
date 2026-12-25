@@ -1013,6 +1013,16 @@ sounds = 2
 blend_mesh = 3
 blend_light = 1.0
 
+[spawn.192]   # Escaravelho Solar (anillo de transformación +1): sonidos del Beetle Monster
+sounds = 21
+blend_mesh = 2
+blend_light = 1.0
+
+[spawn.193]   # Naja Dourada (anillo de transformación +2): sonidos de la Hydra
+sounds = 37
+blend_mesh = 2
+blend_light = 1.0
+
 [spawn.221]   # Daedalus (Laberinto del Minotauro, Lorencia)
 model = 390
 load = "none"
