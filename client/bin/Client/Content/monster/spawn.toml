@@ -1005,6 +1005,9 @@ speed = 13   # 300 ms por tile
 sounds = 0
 speed = 20   # 200 ms por tile
 
+[spawn.191]   # Brasa (anillo de transformación +0): sonidos del Budge Dragon
+sounds = 2
+
 [spawn.221]   # Daedalus (Laberinto del Minotauro, Lorencia)
 model = 390
 load = "none"

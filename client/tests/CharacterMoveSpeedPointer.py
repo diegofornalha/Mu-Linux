@@ -23,11 +23,13 @@ std::uint64_t RunSpeed(CHARACTER* character) {
     const short helpers[] = {-1, 817, 818, 819, 820, 32767};
     const BYTE runs[] = {0, 1, 39, 40, 41, 255};
     int cases = 0;
+    BYTE change = 0;   // jugador transformado por el anillo (0x45)
     auto check = [&](short type, BYTE kind, short wing, short helper, BYTE safe, BYTE run, BYTE flags, WORD speed) {
         std::memset(character, 0x5a, sizeof(*character));
         character->Object.Type = type; character->Object.Kind = kind;
         character->Wing.Type = wing; character->Helper.Type = helper;
         character->SafeZone = safe; character->Run = run; character->MoveSpeed = speed;
+        character->Change = change;
         reinterpret_cast<BYTE*>(character)[120] = flags;
         CHARACTER expected; std::memcpy(&expected, character, sizeof(expected));
         double value = speed;
@@ -35,6 +37,8 @@ std::uint64_t RunSpeed(CHARACTER* character) {
             const bool grounded = safe != 0 || (wing == -1 && helper != 818 && helper != 819);
             if(grounded) value = run < 40 ? 12.0 : 15.0;
             else { expected.Run = 40; value = wing == 789 ? 16.0 : 15.0; }
+        } else if(change != 0 && kind == 1 && safe != 0) {
+            value = 12.0;   // DESVIACION: en zona segura camina como cualquier jugador
         }
         if(flags & 2) value *= 0.5;
         const float10 actual = CallSpeed(character);
@@ -53,7 +57,15 @@ std::uint64_t RunSpeed(CHARACTER* character) {
     // Los 65536 valores del WORD, sin gate de jugador y con/sin penalización.
     for(unsigned speed = 0; speed < 65536; ++speed)
         for(BYTE flags : {BYTE(0), BYTE(2)}) check(0, 1, -1, -1, 0, 0, flags, WORD(speed));
-    Require(cases == 193280);
+    // Transformado: fuera de zona segura vale el paso que dejó NetRecv_45 en MoveSpeed.
+    change = 1;
+    for(short type : {0, 389, 390, 391})
+    for(BYTE kind : {BYTE(0), BYTE(1), BYTE(2), BYTE(255)})
+    for(BYTE safe : {BYTE(0), BYTE(1), BYTE(255)})
+    for(BYTE flags : {BYTE(0), BYTE(1), BYTE(2), BYTE(3), BYTE(253), BYTE(255)})
+    for(WORD speed : {WORD(10), WORD(12), WORD(15), WORD(16)})
+        check(type, kind, -1, -1, safe, 0, flags, speed);
+    Require(cases == 194432);
     return digest;
 }
 int main() {
@@ -66,7 +78,7 @@ int main() {
         for(std::size_t i = 0; i < sizeof(*low); ++i) Require(reinterpret_cast<BYTE*>(low)[i] == 0);
         std::puts("velocidad sobre 4 GiB: personaje alto independiente de su alias bajo");
     }
-    std::printf("CharacterMoveSpeed: 193280 estados y todos los WORD de velocidad; bytes/retorno %016llx\n",
+    std::printf("CharacterMoveSpeed: 194432 estados y todos los WORD de velocidad; bytes/retorno %016llx\n",
                 static_cast<unsigned long long>(expected));
 }
 '''

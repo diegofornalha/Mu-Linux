@@ -589,6 +589,22 @@ void NetRecv_45(BYTE* Msg, int Size, BYTE hdr, BYTE sub, bool bEncrypted)
         AsCharacter(entity)->PK = e[10 + NAME] & 0x0F;
         entity[132] = 1;
         AsCharacter(entity)->Change = 1;
+        // DESVIACION (anillo de transformación): el original dejaba al jugador
+        // transformado al paso del monstruo (10), más lento que sin el anillo.
+        // Va al suyo, con la regla de CharacterMoveSpeed: corre con alas, montura
+        // o botas +5, y siempre si es Magic Gladiator.
+        {
+            const BYTE classByte = e[11 + NAME];
+            const BYTE* const equip = e + 12 + NAME;   // los 10 bytes de ChangeCharacterExt
+            const int wing = (equip[4] >> 2) & 3;
+            const int mount = equip[4] & 3;
+            const bool runs = wing != 3 || (equip[8] & 7) != 0
+                           || mount == 2 || (mount == 3 && (equip[9] & 1) != 0)
+                           || Net_LevelConvert((equip[5] >> 2) & 7) > 4
+                           || (((classByte >> 4) | (classByte & 0x10)) >> 1 & 7) == 3;
+            const bool dragonWings = wing == 3 && (equip[8] & 7) == 3;
+            AsCharacter(entity)->MoveSpeed = dragonWings ? 16 : runs ? 15 : 12;
+        }
         AsObject(entity)->Visible = 1; // required by this renderer's active pass
         entity[0xdc] = 1;
         AsCharacter(entity)->JumpTime = 0;

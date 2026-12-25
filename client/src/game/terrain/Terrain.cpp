@@ -633,6 +633,12 @@ float10 __cdecl CharacterMoveSpeed(CHARACTER* c)
   result = (double)AsCharacter(c)->MoveSpeed;
   if ( *(WORD *)&AsCharacter(c)->Object.Type != 390 || AsCharacter(c)->Object.Kind != 1 )
   {
+    // DESVIACION: jugador transformado por el anillo.  NetRecv_45 le deja su paso
+    // en MoveSpeed; en zona segura camina, como cualquier jugador.
+    if ( AsCharacter(c)->Change && AsCharacter(c)->Object.Kind == 1 && AsCharacter(c)->SafeZone )
+    {
+      result = 12.0;
+    }
     goto LABEL_12;
   }
   v2 = *(WORD *)&AsCharacter(c)->Wing.Type;
