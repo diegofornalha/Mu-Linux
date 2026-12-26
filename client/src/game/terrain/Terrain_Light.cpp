@@ -14,6 +14,7 @@
 //   FrustrumBoundMinX_1/94 — current dirty rect corners
 
 #include "stdafx.h"
+#include "game/core/FightRing.h"
 
 
 // IDA: RequestTerrainLight (0x004F7960)
@@ -117,7 +118,8 @@ void __cdecl Entity_GetLightScale(uintptr_t param_1,uintptr_t param_2)
   }
   model->LightEnable = object->LightEnable;
   if (object->LightEnable != '\0') {
-    RequestTerrainLight(object->Position[0],object->Position[1],rgb);
+    if (!FightRing::PieceLight(object->Type, rgb))   // DESVIACION: las piezas del ring
+      RequestTerrainLight(object->Position[0],object->Position[1],rgb);
     // Login banner (`0xa2` / MODEL_MUGAME): the overlay path in sub_440D50
     // multiplies the animated blend light by model BodyLight. In gameplay the
     // terrain sampler feeds that base color, but our login scene has no world

@@ -15,6 +15,9 @@
 #   indoor_tiles          valores de HeroTile que cuentan como bajo techo: ahí no hay
 #                         clima, se ocultan los techos y se corta el viento ([])
 #   mini_map              "none", "mini" o "full" ("none")
+#   fight_ring            [x0, y0, x1, y1]: casillas donde se pelea entre jugadores sin
+#                         apretar Ctrl y sin volverse PK; las cuatro cuentan (sin ring).  El
+#                         server tiene la misma zona en pk_free (Zones.toml del mapa)
 #   object_folder         carpeta de los objetos del mapa: Data/Object<N> (número de mapa + 1)
 #   load_from             usa las cargas [[map.N.load]] de otro mapa
 #
@@ -53,6 +56,7 @@ weather = true
 ambient = [0, 1]
 indoor_tiles = ["4"]
 mini_map = "full"
+fight_ring = [136, 123, 145, 132]
 
 [map.1]   # Dungeon
 music = "Dungeon.mp3"
@@ -244,6 +248,12 @@ mini_map = "none"
 131 = "Light02"
 132 = "Light03"
 133 = "PoseBox01"
+134 = "RinguePiso"
+135 = "RingueLado"
+136 = "RingueEntrada"
+137 = "RingueQuina"
+138 = "RingueNaja"
+139 = "RingueEscaravelho"
 140 = "Furniture01"
 141 = "Furniture02"
 142 = "Furniture03"

@@ -19,6 +19,7 @@
 #include "platform/IFileSystem.h"
 #include "app/config/UserSettings.h"
 #include "render/Gfx.h"
+#include "game/core/FightRing.h"
 #include "ui/HealthBar.h"
 #include "ui/MoveList.h"
 #include "ui/EventTimer.h"
@@ -583,7 +584,8 @@ float* __cdecl Entity_FindNearby_SendPacket(unsigned int param_1, float* param_2
         // IDA L170-171: Kind == 2 (monstruo) o Kind == 1 (jugador) con Key == a5
         char cType = *(char *)&AsCharacter(pcEnt)->Object.Kind;                          // IDA: *(v16 - 615)
         short sKey  = *(short *)&AsCharacter(pcEnt)->Key;            // IDA: *(_WORD *)(v16 - 271)
-        if (cType != '\x02' && !(cType == '\x01' && sKey == param_5))
+        // DESVIACION: arriba del ring un skill de área alcanza a todos los rivales.
+        if (cType != '\x02' && !(cType == '\x01' && sKey == param_5) && !FightRing::CanHit(i))
             continue;
 
         // IDA L173-180: marca de AOE para los grupos de skill 8 y 9.
@@ -849,6 +851,7 @@ unsigned int __cdecl CheckAttack(void) {
     const BYTE targetPkLevel = AsCharacter(target)->PK;
     if (!EnableGuildWar) {
         return targetPkLevel >= 6 ||
+               FightRing::CanHit(SelectedCharacter) ||   // DESVIACION: arriba del ring
                ((gUserSettings.GetPvPWithoutControl() ||   // DESVIACION (DLL, 0x0048322F)
                  DuelWindow::IsFighting() ||                // DESVIACION 0.97.55: el rival del duelo
                  ((unsigned short)Platform::GetInput().KeyState(VK_CONTROL) >> 8) == 0x80) &&

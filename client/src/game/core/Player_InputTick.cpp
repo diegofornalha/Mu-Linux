@@ -14,6 +14,7 @@
 #include "ui/MiniMap.h"
 #include "game/core/AutoWalk.h"
 #include "game/core/DirectWalk.h"
+#include "game/core/FightRing.h"
 #include "game/core/KeyboardControls.h"
 #include "game/core/WalkDirection.h"
 #include "game/combat/SkillToggle.h"
@@ -700,7 +701,8 @@ int   s_rightHeldTicks = 0;             // botón derecho del mouse
 bool Pad_TargetValid(int index) {
     if (index < 0 || index >= 400 || !Hero) return false;
     const CHARACTER* c = AsCharacter(CharactersClient + index * CHARACTER_STRIDE);
-    if (!c->Object.Live || c->Object.Kind != 2 || c->Dead || !c->Object.Visible) return false;
+    if (!c->Object.Live || c->Dead || !c->Object.Visible) return false;
+    if (c->Object.Kind != 2 && !FightRing::CanHit(index)) return false;
     if ((int)(s_padSkipUntil[index] - Platform::GetTimer().Ticks()) > 0) return false;
     const CHARACTER* hero = AsCharacter(Hero);
     return abs(c->PositionX - hero->PositionX) <= PadTargetRange + 2

@@ -2,6 +2,7 @@
 
 #include "stdafx.h"
 #include "game/core/DirectWalk.h"
+#include "game/core/FightRing.h"
 #include "game/core/PathContext.h"
 #include "platform/Text.h"
 void __fastcall FUN_0045aaa0_impl(void *_this, char flags);
@@ -65,9 +66,12 @@ static int PF_AStar(int sx, int sy, int tx, int ty, int iWall, bool bErrorCheck,
         tx < 0 || tx >= 256 || ty < 0 || ty >= 256) return 0;
     if (sx == tx && sy == ty) return 0;
 
+    // DESVIACION: la plaza se cruza rodeando el ring (FightRing.h).
+    const FightRing::Detour ring(sx, sy, tx, ty);
+
     // Bloqueo por comparación numérica, igual que el binario.
     auto walkable = [&](int x, int y) -> bool {
-        if (x < 0 || x >= 256 || y < 0 || y >= 256) return false;
+        if (x < 0 || x >= 256 || y < 0 || y >= 256 || ring.Closed(x, y)) return false;
         unsigned int a = attr[y * 256 + x];
         if ((a & 0x20) == 0x20) a -= 0x20;
         return (int)a < iWall;

@@ -606,6 +606,7 @@ void Render_Scene3D(void)
     Gfx::SetMapObjects(true);
     Terrain_Render();                              // Terrain_Render — UNCONDICIONAL en IDA (object walker)
     Gfx::SetMapObjects(false);
+    RenderRingAlphaBitmaps();                      // DESVIACION: lo pintado en el piso del ring
     // DESVIACION: agua mejorada (WebGPU). Va después del terreno y de los
     // objetos del mapa: lo que de ellos queda por debajo de la superficie (el
     // pie de las murallas, los pilares del puente) queda bajo el agua. Los

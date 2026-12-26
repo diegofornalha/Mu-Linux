@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import tempfile
 from GatePointer import PREAMBLE
-from SceneObjectPointer import build_and_run, function, read_source
+from SceneObjectPointer import ROOT, build_and_run, function, read_source
 
 
 def optional_definition(match):
@@ -26,6 +26,9 @@ void TexCoord2f(float u,float v){Require(phase==1 && texcoords==vertices && texc
 void Vertex3fv(float* value){Require(phase==1 && texcoords==vertices+1 && vertices<4);std::memcpy(xyz+vertices*3,value,12);++vertices;}
 void End(){Require(phase==1 && vertices==4 && texcoords==4 && colors==(expectLighting?4:0));phase=2;}
 }
+'''
+RING=(ROOT/'src/game/core/FightRing.h').read_text(encoding='utf-8').replace('#pragma once','')+'''
+FightRing::Area fightRing;FightRing::Area FightRing::Current(){return fightRing;}
 '''
 MAIN=r'''
 float Height(unsigned index){return float(int(index%37)-18)*.25f;}
@@ -50,14 +53,21 @@ std::uint64_t Run(BYTE* uvMemory,BYTE* heightMemory,BYTE* lightMemory){
  }
  Require(std::memcmp(heightMemory,expectedHeight.data(),heightSize)==0 && std::memcmp(lightMemory,expectedLight.data(),lightSize)==0);return hash;
 }
-int main(){auto* low=static_cast<BYTE*>(Reserve(0x26000000u));auto* heights=static_cast<BYTE*>(Reserve(0x28000000u));auto* lights=static_cast<BYTE*>(Reserve(0x29000000u));Require(low && heights && lights);const auto expected=Run(low,heights,lights);
+// Sobre el piso del ring lo pintado va más arriba; en el resto del mapa, a la altura del terreno.
+unsigned RingLift(BYTE* memory){
+ auto* corners=reinterpret_cast<float(*)[3]>(memory+16);std::memset(memory,0,80);fightRing.x0=136;fightRing.y0=123;fightRing.x1=145;fightRing.y1=132;unsigned lifted=0;expectLighting=false;
+ for(int y=118;y<139;++y)for(int x=131;x<152;++x){phase=vertices=texcoords=colors=0;Draw(float(x),float(y),1,1,corners,0,1);Require(phase==2);
+  const int at[4][2]={{x,y},{x+1,y},{x+1,y+1},{x,y+1}};for(int i=0;i<4;++i){const bool on=at[i][0]>=136 && at[i][0]<=146 && at[i][1]>=123 && at[i][1]<=133;Require(xyz[i*3+2]==Height(unsigned(at[i][1]*256+at[i][0]))+(on?FightRing::DecalLift:0));lifted+=on;}}
+ fightRing=FightRing::Area();return lifted;
+}
+int main(){auto* low=static_cast<BYTE*>(Reserve(0x26000000u));auto* heights=static_cast<BYTE*>(Reserve(0x28000000u));auto* lights=static_cast<BYTE*>(Reserve(0x29000000u));Require(low && heights && lights);const auto expected=Run(low,heights,lights);const unsigned lifted=RingLift(low);Require(lifted==4*121);
  if(sizeof(void*)>4){auto* high=static_cast<BYTE*>(Reserve(std::uint64_t(0x126000000ull)));auto* highHeights=static_cast<BYTE*>(Reserve(std::uint64_t(0x128000000ull)));auto* highLights=static_cast<BYTE*>(Reserve(std::uint64_t(0x129000000ull)));Require(high && highHeights && highLights);for(unsigned mask=1;mask<8;++mask){std::memset(low,0x7b,80);std::memset(heights,0x7b,65536*4+32);std::memset(lights,0x7b,65536*3*4+32);Require(Run(mask&1?high:low,mask&2?highHeights:heights,mask&4?highLights:lights)==expected);if(mask&1)for(unsigned i=0;i<80;++i)Require(low[i]==0x7b);if(mask&2)for(unsigned i=0;i<65536*4+32;++i)Require(heights[i]==0x7b);if(mask&4)for(unsigned i=0;i<65536*3*4+32;++i)Require(lights[i]==0x7b);}std::puts("ocho combinaciones UV/alturas/luz altas y bajas; aliases intactos");}
  std::printf("Terrain quad: 32768 casos, indices/vertices/UV/color %016llx\n",static_cast<unsigned long long>(expected));}
 '''
 def harness(revision=None):
  code=function(read_source('src/render/Terrain_LegacyRender.cpp',revision),'Terrain_RenderQuad');constant=optional_definition(re.search(r'^float\s+_DAT_005524f0\s*=\s*[^;]+;',read_source('src/globals.cpp',revision),re.M))
  arg='corners' if 'const float (*p5)[3]' in code else 'static_cast<int>(reinterpret_cast<uintptr_t>(corners))'
- return PREAMBLE.split('char DAT_00559bb4',1)[0].replace('0x10000','0x100000')+SERVICES+constant+code+MAIN.replace('ARG',arg)
+ return PREAMBLE.split('char DAT_00559bb4',1)[0].replace('0x10000','0x100000')+SERVICES+RING+constant+code+MAIN.replace('ARG',arg)
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--architecture',choices=('Win32','x64'),default='x64');parser.add_argument('--generator');parser.add_argument('--reference-ref');args=parser.parse_args()
  if args.reference_ref and (os.name!='nt' or args.architecture!='Win32'):parser.error('Referencia sólo en Windows x86')

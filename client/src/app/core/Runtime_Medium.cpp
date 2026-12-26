@@ -23,7 +23,9 @@
 #include "net/Reconnect.h"
 #include "ui/MiniMap.h"
 #include "ui/MoveList.h"
+#include "game/core/FightRing.h"
 #include "game/core/MapManager.h"
+#include "render/Gfx.h"
 #include "globals.h"
 #include "functions.h"
 
@@ -290,17 +292,19 @@ void __cdecl FUN_00451ea0(intptr_t param_1, void *param_2, int param_3) {
 
 // RenderTerrainAlphaBitmaps @ 0x00479540 (120 bytes) — render terrain alpha bitmaps
 // RenderTerrainAlphaBitmaps (IDA-activated)
-void RenderTerrainAlphaBitmaps()
+// DESVIACION: las que están sobre el ring se dibujan aparte (RenderRingAlphaBitmaps).
+static void RenderPointers(bool onRing)
 {
   float *v0; // esi
   float Rotation; // [esp+0h] [ebp-10h]
+  const FightRing::Area ring = FightRing::Current();
 
   EnableAlphaBlend();
   // IDA: anclaje +0x24 dentro de cada Pointer, no una tabla independiente.
   v0 = (float *)(g_PointerPool+0x24);
   for (int slot=0;slot<100;++slot)
   {
-    if ( *((BYTE *)v0 - 36) )
+    if ( *((BYTE *)v0 - 36) && ring.Contains((int)(*(v0 - 5) * 0.01f), (int)(*(v0 - 4) * 0.01f)) == onRing )
     {
       if ( Bitmaps[*((DWORD *)v0 - 8)].Components == 3 )
       {
@@ -316,6 +320,25 @@ void RenderTerrainAlphaBitmaps()
     v0 += 28;
   }
 
+}
+
+void RenderTerrainAlphaBitmaps()
+{
+  RenderPointers(false);
+}
+
+// DESVIACION: la sangre y la marca del click sobre el ring.  Su piso es un objeto del mapa y
+// taparía lo que se pinta con el terreno: van después de los objetos, con profundidad para
+// que queden detrás de los costados y de las estatuas.
+void RenderRingAlphaBitmaps()
+{
+  if (!FightRing::Current().Exists()) return;
+  GL_EnableDepthTest();
+  GL_EnableCullFace();
+  Gfx::SetShadowCasting(false);
+  RenderPointers(true);
+  Gfx::SetShadowCasting(true);
+  GL_ResetState();
 }
 
 // OpenSMDFile @ 0x0040B200 (106 bytes) — open and parse SMD model file

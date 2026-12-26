@@ -2,6 +2,7 @@
 
 #include "stdafx.h"
 #include "audio/SoundTable.h"
+#include "game/core/FightRing.h"
 #include "platform/Text.h"
 #include "platform/IFileSystem.h"
 void __fastcall FUN_0045aaa0_impl(void *_this, char flags);
@@ -184,6 +185,7 @@ void __cdecl OpenTerrainLight(const char *path) {
     OpenJpegBuffer((char*)path, TerrainLight);
     CreateTerrainNormal(); // FUN_004f70b0 (IDA)
     CreateTerrainLight(); // IDA: CreateTerrainLight (0x004F71C0)
+    FightRing::FlattenLight();   // DESVIACION
 }
 
 // CreateTerrain @ 0x004F7270 — Terrain_LoadHeight(path)

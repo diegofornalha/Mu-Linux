@@ -42,6 +42,7 @@ struct MapInfo {
     std::vector<int> ambient;         // sonidos ambientales que el mapa deja sonar
     std::bitset<256> indoorTiles;     // HeroTile bajo techo: sin clima, techos ocultos
     MapMiniMap  miniMap = MapMiniMap::None;
+    int         fightRing[4] = {0, 0, -1, -1};   // casillas [x0, y0, x1, y1] del ring (FightRing.h)
     int         objectFolder = -1;    // Data/Object<N>; -1 = número de mapa + 1
     // [map.N.objects]: nombre de cada modelo de objeto, en el orden del archivo.
     // Sin esta sección los slots 0..159 cargan Object01..Object160.

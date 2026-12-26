@@ -86,6 +86,7 @@ set(MU_SOURCES
     src/game/core/HeroVitals.cpp
     src/game/core/AutoWalk.cpp
     src/game/core/DirectWalk.cpp
+    src/game/core/FightRing.cpp
     src/game/core/KeyboardControls.cpp
     src/game/core/Player_InputTick.cpp
     src/render/Render_Frame.cpp

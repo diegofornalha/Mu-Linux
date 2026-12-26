@@ -323,6 +323,10 @@ void WorldObject_PerMapTick(std::uintptr_t o)
             break;
         case 0x5A: LorenciaCampfire(o); break;
         case 0x96: LorenciaTorch(o); break;
+        // DESVIACION: el ring.  Los soles laten despacio y las brasas titilan.
+        case 134: *(float *)(o + 104) = (float)(sin(WorldTime * 0.0015) * 0.08 + 0.38); break;
+        case 136: *(float *)(o + 104) = (float)(sin(WorldTime * 0.011) * 0.06 + sin(WorldTime * 0.027) * 0.04 + 0.5); break;
+        case 139: *(float *)(o + 104) = (float)(sin(WorldTime * 0.0015) * 0.08 + 0.54); break;
         }
         break;
     case MAP_DUNGEON:
@@ -433,6 +437,11 @@ constexpr MapObjectInit kMapObjectInit[] = {
     { MAP_LORENCIA, 0x75, 4, false, false, 0, false, 0 },
     { MAP_LORENCIA, 0x7a, 4, false, false, 0, false, 0 },
     { MAP_LORENCIA, 0x76, 8, false, false, 0, false, 0 },
+    // DESVIACION: el ring (FightRing.h): el sol del piso, el calor de los braseros y el sol
+    // del escarabajo.
+    { MAP_LORENCIA, 134, 1, false, false, 0, false, 0 },
+    { MAP_LORENCIA, 136, 2, false, false, 0, false, 0 },
+    { MAP_LORENCIA, 139, 1, false, false, 0, false, 0 },
     // Devias
     { MAP_DEVIAS, 0x13, 0, false, false, 0, false, 0 },
     { MAP_DEVIAS, 0x5c, 0, false, false, 0, false, 0 },

@@ -8,7 +8,7 @@
 #           y pk_move (si pueden usarlo los PK; sin la clave, no)
 
 pk_free = [
-  [139, 123, 148, 133], # Ring de Lorencia
+  [136, 123, 145, 132], # Ring de Lorencia: fight_ring en maps.toml del cliente
 ]
 
 npc_move = [

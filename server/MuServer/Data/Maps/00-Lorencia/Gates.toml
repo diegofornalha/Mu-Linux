@@ -14,7 +14,7 @@
 gate = [
   { index = 1, type = "entrance", area = [121, 232, 123, 233], target = 2, level = [20, 400] },
   { index = 4, type = "exit", area = [121, 231, 123, 231], dir = 1, level = [0, 400] },
-  { index = 17, type = "destination", area = [133, 118, 151, 135], level = [0, 400] },
+  { index = 17, type = "destination", area = [143, 118, 154, 122], level = [0, 400] },
   { index = 18, type = "entrance", area = [5, 38, 6, 41], target = 19, level = [15, 400] },
   { index = 21, type = "exit", area = [7, 38, 8, 41], dir = 3, level = [0, 400] },
   { index = 23, type = "entrance", area = [213, 246, 217, 247], target = 24, level = [10, 400] },

@@ -5,6 +5,7 @@
 #include "game/item/ItemDefines.h"
 #include "app/config/UserSettings.h"
 #include "render/Terrain_Render.h"
+#include "game/core/FightRing.h"
 #include "game/entity/ObjectPose.h"
 #include "render/WorldEffects.h"
 #include "game/core/RenderDerivedState.h"
@@ -74,6 +75,8 @@ static void Terrain_ProcessObjects(bool simulation)
     bool casting = true;
     const auto cast = [&casting](bool on) { if (on != casting) Gfx::SetShadowCasting(casting = on); };
 
+    const FightRing::Area ring = FightRing::Current();
+
     SceneObjectCell* chunk_ptr = g_ObjectBucketGrid;
 
     int chunk_y = 8;
@@ -84,6 +87,11 @@ static void Terrain_ProcessObjects(bool simulation)
         do
         {
             unsigned short vis = TestFrustrum2D(chunk_yf, (float)chunk_x, -180.0f);
+            // DESVIACION: las piezas del ring están repartidas en cuatro celdas, y con el margen
+            // de la celda desaparecía asomando todavía.  A ésas se las prueba también por el
+            // centro del ring, con el margen de los objetos.
+            if (!(char)vis && ring.Reaches(chunk_y, chunk_x))
+                vis = TestFrustrum2D(ring.CenterX(), ring.CenterY(), -30.0f - OBJECT_CULL_EXTRA_MARGIN);
             if (simulation) chunk_ptr->Visible = static_cast<std::uint8_t>(vis);
 
             if ((char)vis != '\0' || CameraTopViewEnabled != '\0')

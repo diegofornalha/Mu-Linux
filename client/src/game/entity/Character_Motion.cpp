@@ -28,6 +28,7 @@ void Terrain_BeginBufferedPass();
 #include "game/item/ItemDefines.h"
 #include "game/item/RightClickMove.h"
 #include "app/config/UserSettings.h"
+#include "game/core/FightRing.h"
 #include "game/core/MapManager.h"
 #include "structs.h"
 #include "globals.h"
@@ -1410,6 +1411,7 @@ void __cdecl MoveCharacter(intptr_t p1)
                   || (!EnableGuildWar && AsCharacter(selSlot)->PK >= 6u)
                   || gUserSettings.GetPvPWithoutControl()   // DESVIACION (DLL, 0x0044B532)
                   || DuelWindow::IsFighting()               // DESVIACION 0.97.55: el rival del duelo
+                  || FightRing::CanHit(SelectedCharacter)   // DESVIACION: arriba del ring
                   || ((unsigned short)Platform::GetInput().KeyState(17) >> 8))
             {
                 AsObject(o)->PKKey = *(short *)&AsCharacter(selSlot)->Key;

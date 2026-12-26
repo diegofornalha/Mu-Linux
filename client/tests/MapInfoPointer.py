@@ -11,6 +11,7 @@ y la compara con la expresión que el código tenía antes de pasar a datos:
     indoor_tiles    Lorencia: HeroTile == 4; Devias: HeroTile == 3 || >= 10
     ambient         el loop de Game_MainLoop que corta 0,1,2,3,5,6,7,20
     swimmable, music, music_safe_zone_only, mini_map    (constructor de CMapManager)
+    fight_ring      sólo Lorencia                       (tests/FightRing.py mira sus casillas)
 
 Un cambio deliberado en maps.toml tiene que venir con su cambio acá.
 """
@@ -37,7 +38,7 @@ def expected(m):
     return "|".join(str(v) for v in (
         m, int(m == 7), int(m in (8, 10)), int(m not in (6, 17)), int(m in (0, 2, 3, 7, 9, 10)),
         ",".join(map(str, stopped)), indoor, MUSIC.get(m, ""), int(m in (0, 2, 3)),
-        2 if 0 <= m <= 16 else 0, ""))
+        2 if 0 <= m <= 16 else 0, "136,123,145,132" if m == 0 else "0,0,-1,-1", ""))
 
 
 HARNESS = r'''
@@ -56,9 +57,10 @@ int main()
             if (std::find(info.ambient.begin(), info.ambient.end(), sound) == info.ambient.end())
                 stopped += (stopped.empty() ? "" : ",") + std::to_string(sound);
         for (int t = 0; t < 256; ++t) indoor += info.IsIndoor(t) ? '1' : '0';
-        std::printf("%d|%d|%d|%d|%d|%s|%s|%s|%d|%d|%s\n", m, info.swimmable, info.mountFlies, info.autoAttack,
+        const int* ring = info.fightRing;
+        std::printf("%d|%d|%d|%d|%d|%s|%s|%s|%d|%d|%d,%d,%d,%d|%s\n", m, info.swimmable, info.mountFlies, info.autoAttack,
                     info.weather, stopped.c_str(), indoor.c_str(), info.music.c_str(), info.musicSafeZoneOnly,
-                    (int)info.miniMap, info.name.c_str());
+                    (int)info.miniMap, ring[0], ring[1], ring[2], ring[3], info.name.c_str());
     }
 }
 '''

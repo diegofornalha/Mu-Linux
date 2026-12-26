@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "render/BufferedDraw.h"
+#include "game/core/FightRing.h"
 #include "globals.h"
 #include "functions.h"
 #include "structs.h"
@@ -29,20 +30,24 @@ void __cdecl Terrain_RenderQuad(float p1, float p2, float p3, int p4, const floa
     int idx3 = iX + (iY + p4) * 0x100;
     int idx2 = p4 + idx3;
 
+    // DESVIACION: sobre el piso del ring, que es un objeto y va por encima del terreno.
+    const FightRing::Area ring = FightRing::Current();
+    auto lift = [&ring](int x, int y) { return ring.Holds(x, y) ? FightRing::DecalLift : 0.0f; };
+
     float scale = 100.0f;
     float verts[4][3];
     verts[0][0] = p1 * scale;
     verts[0][1] = p2 * scale;
-    verts[0][2] = BackTerrainHeight[idx0]; // IDA: BackTerrainHeight (0x080CB2CC)
+    verts[0][2] = BackTerrainHeight[idx0] + lift(iX, iY); // IDA: BackTerrainHeight (0x080CB2CC)
     verts[1][0] = verts[0][0] + p3 * scale;
     verts[1][1] = verts[0][1];
-    verts[1][2] = BackTerrainHeight[idx1];
+    verts[1][2] = BackTerrainHeight[idx1] + lift(iX + p4, iY);
     verts[2][0] = verts[1][0];
     verts[2][1] = verts[0][1] + p3 * scale;
-    verts[2][2] = BackTerrainHeight[idx2];
+    verts[2][2] = BackTerrainHeight[idx2] + lift(iX + p4, iY + p4);
     verts[3][0] = verts[0][0];
     verts[3][1] = verts[2][1];
-    verts[3][2] = BackTerrainHeight[idx3];
+    verts[3][2] = BackTerrainHeight[idx3] + lift(iX, iY + p4);
 
     float light[4][3];
     if (p6 != '\0') {

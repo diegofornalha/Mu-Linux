@@ -24,17 +24,19 @@ float10 fsin(float10 value){return std::sin(value);}
 float WorldTime;int SceneFlag;
 float terrain[3];float expectedX,expectedY;unsigned terrainCalls;
 void RequestTerrainLight(float x,float y,float* rgb){Require(x==expectedX && y==expectedY);++terrainCalls;std::memcpy(rgb,terrain,12);}
+// El ring sólo contesta por sus piezas (tests/FightRing.py): acá, el tipo 134.
+namespace FightRing{bool PieceLight(int type,float* rgb){if(type!=134)return false;++terrainCalls;std::memcpy(rgb,terrain,12);return true;}}
 '''
 MAIN=r'''
 template<class T>void Put(BYTE* p,T value){std::memcpy(p,&value,sizeof(value));}
 std::uint64_t Run(BYTE* entityMemory,BYTE* modelMemory,BYTE* owner){
     std::uint64_t digest=14695981039346656037ull;
-    const short types[]={325,225,162,0,390,869};const int scenes[]={2,4,5,0,10};
+    const short types[]={325,225,162,0,390,869,134};const int scenes[]={2,4,5,0,10};
     for(unsigned trial=0;trial<32768;++trial){
         std::memset(entityMemory,0xa5,480);std::memset(modelMemory,0x5a,224);std::memset(owner,0x6b,160);
         BYTE *entity=entityMemory+16,*model=modelMemory+16;
-        const short type=types[trial%6];Put(entity+2,type);
-        const unsigned char contrast=(trial/6)%4==0?0:(trial/6)%4==1?1:(trial/6)%4==2?128:255;entity[220]=contrast;
+        const short type=types[trial%7];Put(entity+2,type);
+        const unsigned char contrast=(trial/7)%4==0?0:(trial/7)%4==1?1:(trial/7)%4==2?128:255;entity[220]=contrast;
         const unsigned flags=(trial/24)%2?0x200u:0u;Put(owner+120,flags);
         Put(entity+252,static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(owner)));
         expectedX=static_cast<float>(static_cast<int>(trial%1024)-512)*0.25f;expectedY=-expectedX;

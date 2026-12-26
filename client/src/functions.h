@@ -862,6 +862,7 @@ void  __cdecl Map_InitRayCast(void);   // Map_InitRayCast
 int   __cdecl FUN_004f98c0(int, int, int, int, int); // RayCast_Setup / terrain light setup (sub_4F98C0)
 void  __cdecl Terrain_SpawnAmbientObjects(void);   // Terrain_SpawnAmbientObjects (sub_4F7060)
 void  __cdecl RenderTerrainAlphaBitmaps(void);   // RenderTerrainAlphaBitmaps (sub_479540)
+void  __cdecl RenderRingAlphaBitmaps(void);      // DESVIACION: las que están sobre el ring
 int   __cdecl Terrain_WaterWaveUpdate(int a1); // Terrain light double-buffer commit (sub_4F9A30)
 float10 __cdecl CharacterMoveSpeed(CHARACTER* entity); // IDA: CharacterMoveSpeed (0x00454B00)
 

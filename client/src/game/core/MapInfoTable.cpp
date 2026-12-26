@@ -68,6 +68,18 @@ bool ParseMiniMap(const std::string& value, MapMiniMap& mode)
     return true;
 }
 
+// [x0, y0, x1, y1], dentro del mapa y con una casilla por lo menos.
+bool ParseArea(const std::string& value, int (&area)[4])
+{
+    std::vector<int> numbers;
+    if (!ParseInts(value, numbers) || numbers.size() != 4) return false;
+    if (numbers[0] < 1 || numbers[1] < 1 || numbers[2] > 253 || numbers[3] > 253 ||
+        numbers[0] > numbers[2] || numbers[1] > numbers[3])
+        return false;
+    std::copy(numbers.begin(), numbers.end(), area);
+    return true;
+}
+
 bool ParseField(const std::string& key, const std::string& value, MapInfo& info)
 {
     if (key == "name") return TomlLines::ParseString(value, info.name);
@@ -80,6 +92,7 @@ bool ParseField(const std::string& key, const std::string& value, MapInfo& info)
     if (key == "ambient") return ParseInts(value, info.ambient);
     if (key == "indoor_tiles") return ParseTiles(value, info.indoorTiles);
     if (key == "mini_map") return ParseMiniMap(value, info.miniMap);
+    if (key == "fight_ring") return ParseArea(value, info.fightRing);
     if (key == "object_folder") return TomlLines::ParseInt(value, info.objectFolder) && info.objectFolder >= 0;
     if (key == "load_from") return TomlLines::ParseInt(value, info.loadFrom) && info.loadFrom >= 0;
     return false;

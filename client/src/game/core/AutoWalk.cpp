@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "game/core/AutoWalk.h"
+#include "game/core/FightRing.h"
 #include "game/core/MapManager.h"
 #include "globals.h"
 #include "functions.h"
@@ -52,6 +53,7 @@ bool CAutoWalk::BuildPath(int sx, int sy)
     static const int DY[8] = {-1, 0, 1, 1,  1,  0, -1, -1 };
     static const int COST[8] = { 14, 10, 14, 10, 14, 10, 14, 10 };
     const int tx = m_TargetX, ty = m_TargetY;
+    const FightRing::Detour ring(sx, sy, tx, ty);
     auto heuristic = [&](int x, int y) {
         const int dx = abs(x - tx), dy = abs(y - ty);
         const int lo = dx < dy ? dx : dy, hi = dx < dy ? dy : dx;
@@ -76,7 +78,7 @@ bool CAutoWalk::BuildPath(int sx, int sy)
         if (cur.first > g + (unsigned int)heuristic(cx, cy)) continue;   // entrada vieja
         for (int d = 0; d < 8; ++d) {
             const int nx = cx + DX[d], ny = cy + DY[d];
-            if (!Walkable(nx, ny)) continue;
+            if (!Walkable(nx, ny) || ring.Closed(nx, ny)) continue;
             if ((d & 1) == 0 && !Walkable(cx + DX[d], cy) && !Walkable(cx, cy + DY[d])) continue;
             const int n = ny * 256 + nx;
             const unsigned int ng = g + COST[d];
