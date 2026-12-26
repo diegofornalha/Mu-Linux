@@ -25,10 +25,10 @@ public:
 private:
     // DESVIACION: la barra va detrás del % del server. `life` y `trail` son los
     // valores desde los que se mueve. Relojes: el último golpe, cuándo empieza a
-    // irse el tramo blanco y el último destello.
+    // irse el tramo blanco, el último destello y cuándo volvió a tener toda la vida.
     struct Motion {
         float life = 0.0f, trail = 0.0f;
-        DWORD hitAt = 0, trailAt = 0, flashAt = 0;
+        DWORD hitAt = 0, trailAt = 0, flashAt = 0, fullAt = 0;
     };
 
     const Proto::PMSG_HEALTH_BAR* FindEntity(const BYTE* entity) const;

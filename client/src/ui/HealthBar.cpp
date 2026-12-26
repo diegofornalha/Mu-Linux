@@ -15,7 +15,7 @@ namespace {
 // Tiempos de la barra (ms): la vida baja, el tramo recién perdido espera y se va, y
 // el destello no se repite antes de FlashGapMs aunque los golpes sean seguidos.
 constexpr float LifeMs = 90.0f, TrailMs = 180.0f, FlashMs = 260.0f;
-constexpr DWORD TrailHoldMs = 380, FlashGapMs = 700, PulseMs = 840;
+constexpr DWORD TrailHoldMs = 380, FlashGapMs = 700, PulseMs = 840, FullHoldMs = 3000;
 }
 
 CHealthBar gHealthBar;
@@ -48,7 +48,10 @@ bool CHealthBar::Receive(const BYTE* packet, int size)
     // las filas que cambiaron; se mezclan con las que ya hay.
     for (int i = 0; i < header.count; ++i) {
         memcpy(&entry, packet + sizeof(header) + i * sizeof(entry), sizeof(entry));
+        const auto* old = Find(entry.index, entry.type);
+        const bool healed = entry.rateHP == 100 && old && old->rateHP > 0 && old->rateHP < 100;
         Set(entry.index, entry.type, entry.rateHP);
+        if (healed) m_Motion[old - m_Entries].fullAt = Platform::GetTimer().Ticks();
     }
     return true;
 }
@@ -70,6 +73,8 @@ void CHealthBar::Set(WORD index, BYTE type, BYTE rateHP)
                 m_Motion[i] = { look.life, look.trail, now,
                     look.trail > look.life ? last.trailAt : now + TrailHoldMs,
                     now - last.flashAt >= FlashGapMs ? now : last.flashAt };
+            } else {
+                m_Motion[i].fullAt = 0;
             }
             m_Entries[i].type = type;
             m_Entries[i].rateHP = rateHP;
@@ -290,11 +295,16 @@ void CHealthBar::DrawBars() const
     const float offset = HealthBarLayout::WorldOffset + (HealthBarLayout::EyesOffset - HealthBarLayout::WorldOffset) * eyes;
     struct Shown { const BYTE* entity; const Proto::PMSG_HEALTH_BAR* bar; int x, y, width, height; float scale; };
     static Shown shown[EntityView::Capacity];
+    const DWORD now = Platform::GetTimer().Ticks();
     int count = 0;
     for (int i = 0; i < EntityView::Capacity; ++i) {
         const BYTE* entity = base + i * EntityView::Stride;
         const auto* bar = FindEntity(entity);
         if (!bar) continue;
+        // DESVIACION: la barra sale con el primer daño. El que se cura del todo
+        // peleando la conserva un momento, para que no parpadee entre golpes.
+        const DWORD fullAt = m_Motion[bar - m_Entries].fullAt;
+        if (bar->rateHP == 100 && (!fullAt || now - fullAt > FullHoldMs)) continue;
         const EntityView view(entity);
         // Height es el mismo para el chico y para el gigante: con tan poco margen, cuenta el tamaño.
         const float grown = view.Scale() > 1.0f ? 1.0f + (view.Scale() - 1.0f) * eyes : 1.0f;
@@ -316,7 +326,6 @@ void CHealthBar::DrawBars() const
     }
     if (!count) return;
 
-    const DWORD now = Platform::GetTimer().Ticks();
     // Con muchos monstruos juntos las barras se achican un poco para no tapar el
     // spot. El cambio es gradual: no laten cuando uno muere y otro nace.
     static float size = 1.0f;
@@ -326,14 +335,11 @@ void CHealthBar::DrawBars() const
     sizeAt = now;
     {
         BarBatch batch;
-        // Las enteras primero: en un spot lleno, las heridas quedan siempre a la vista.
-        for (int hurt = 0; hurt < 2; ++hurt)
-            for (int i = 0; i < count; ++i) {
-                const Shown& s = shown[i];
-                if ((s.bar->rateHP < 100) != (hurt != 0)) continue;
-                DrawBar(s.x + s.width * 0.5f, s.y + s.height * 0.5f, 68.0f, 7.4f, 10, s.scale * size,
-                    LookOf(s.bar, IsGolden(EntityView(s.entity).MonsterIndex()), now));
-            }
+        for (int i = 0; i < count; ++i) {
+            const Shown& s = shown[i];
+            DrawBar(s.x + s.width * 0.5f, s.y + s.height * 0.5f, 68.0f, 7.4f, 10, s.scale * size,
+                LookOf(s.bar, IsGolden(EntityView(s.entity).MonsterIndex()), now));
+        }
     }
     for (int i = 0; i < count; ++i) {
         const Shown& s = shown[i];
