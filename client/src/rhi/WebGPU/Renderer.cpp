@@ -214,10 +214,12 @@ const SunDirection = vec3f(0.447, 0.0, 0.894);
 // llega (BodyShading.h): sombrearlo otra vez lo dejaba negro.  Con la claridad en
 // "original" (1) queda como estaba.
 fn sunShade(world: vec3f, normal: vec3f) -> f32 {
+    // Una sola llamada: por software se paga cada una de las que haya escritas.
+    let shade = shadowFactor(world);
     let length2 = dot(normal, normal);
-    if (length2 < 1e-6 || shadow.lighting.w <= 1.0) { return shadowFactor(world); }
+    if (length2 < 1e-6 || shadow.lighting.w <= 1.0) { return shade; }
     let facing = smoothstep(-0.1, 0.35, dot(normal, SunDirection) * inverseSqrt(length2));
-    return mix(1.0, shadowFactor(world), facing);
+    return mix(1.0, shade, facing);
 }
 // Claridad (opción): sube lo oscuro y casi no toca lo claro, sin cambiar el tono; lo casi
 // negro, por lo menos al triple.  Con 1.8, el 5 % pasa al 12 %, el 10 % al 20 % y el 80 % al 88 %.
@@ -3180,8 +3182,9 @@ void EncodePasses() {
         depth.depthLoadOp = pass.clearDepth ? WGPULoadOp_Clear : WGPULoadOp_Load;
         depth.depthStoreOp = WGPUStoreOp_Store;
         depth.depthClearValue = 1.0f;
-        depth.stencilLoadOp = depth.depthLoadOp;
-        depth.stencilStoreOp = WGPUStoreOp_Store;
+        // El stencil sólo sirve dentro de una pasada (la sombra plana): ni se guarda ni se lee.
+        depth.stencilLoadOp = WGPULoadOp_Clear;
+        depth.stencilStoreOp = WGPUStoreOp_Discard;
         WGPURenderPassDescriptor rp = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
         rp.colorAttachmentCount = 1;
         rp.colorAttachments = &color;
