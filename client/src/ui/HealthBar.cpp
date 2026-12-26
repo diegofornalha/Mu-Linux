@@ -202,7 +202,7 @@ void DrawBar(float centerX, float centerY, float width, float height, int blocks
 
     // Caja oscura con las puntas comidas, y los bloques vacíos.
     const Rgb casing = look.golden ? Hex(0x1A0F00) : Hex(0x07090E);
-    const float cut = look.golden ? 0.0f : Pixels(0.6f * uy, 1.0f), solid = look.golden ? 0.88f : 0.8f;
+    const float cut = look.golden ? 0.0f : Pixels(0.6f * uy, 1.0f), solid = blocks > 10 ? 0.92f : look.golden ? 0.88f : 0.8f;
     Box(left, top + cut, right, bottom - cut, casing, solid);
     if (cut > 0.0f) {
         Box(left + cut, top, right - cut, top + cut, casing, solid);
@@ -269,9 +269,20 @@ CHealthBar::Look CHealthBar::LookOf(const Proto::PMSG_HEALTH_BAR* bar, bool gold
     return look;
 }
 
+// El monstruo apuntado en este cuadro: su panel sale después de las barras, así las
+// de los que están al fondo no le pasan por encima.
+static const BYTE* selectedEntity = nullptr;
+
 // DESVIACION DLL HealthBar.cpp: HealthBarType=3, como Encoder/MainInfo.ini.
 // IDA: Render_GameFrame (0x004BBFB0), después de RenderPartyHP (0x004BCA20).
 void CHealthBar::DrawViewport() const
+{
+    DrawBars();
+    if (selectedEntity) DrawPanel(selectedEntity);
+    selectedEntity = nullptr;
+}
+
+void CHealthBar::DrawBars() const
 {
     if (SceneFlag != 5 || gUserSettings.GetDeleteHealthBar() || !CharactersClient) return;
     const BYTE* base = (const BYTE*)(uintptr_t)CharactersClient;
@@ -337,8 +348,17 @@ void CHealthBar::DrawViewport() const
 bool CHealthBar::DrawSelected(const BYTE* entity) const
 {
     if (SceneFlag != 5 || gUserSettings.GetDeleteHealthBar()) return false;
+    if (!FindEntity(entity)) return false;  // Sin extensión, conservar el nombre del binario.
+    // Con la interfaz oculta (antilag) no se dibujan barras: el panel sale ahora.
+    if (gUserSettings.GetAntilag(ANTILAG_INTERFACE)) DrawPanel(entity);
+    else selectedEntity = entity;
+    return true;
+}
+
+void CHealthBar::DrawPanel(const BYTE* entity) const
+{
     const auto* bar = FindEntity(entity);
-    if (!bar) return false;  // Sin extensión, conservar el nombre del binario.
+    if (!bar) return;
     const EntityView view(entity);
     const Look look = LookOf(bar, IsGolden(view.MonsterIndex()), Platform::GetTimer().Ticks());
     constexpr int left = HealthBarLayout::TargetX, right = left + HealthBarLayout::TargetWidth, y = HealthBarLayout::TargetY;
@@ -351,5 +371,4 @@ bool CHealthBar::DrawSelected(const BYTE* entity) const
     DrawShadowText(text, left, y, FONT_BOLD, 0);
     Platform::TextFormatSecure(text, "%u%%", (unsigned int)bar->rateHP);
     DrawShadowText(text, right, y, FONT_BOLD, 2);
-    return true;
 }

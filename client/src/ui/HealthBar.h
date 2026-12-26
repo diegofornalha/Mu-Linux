@@ -32,6 +32,8 @@ private:
     };
 
     const Proto::PMSG_HEALTH_BAR* FindEntity(const BYTE* entity) const;
+    void DrawBars() const;
+    void DrawPanel(const BYTE* entity) const;
     Look LookOf(const Proto::PMSG_HEALTH_BAR* bar, bool golden, DWORD now) const;
     Proto::PMSG_HEALTH_BAR m_Entries[400]{};
     Motion m_Motion[400]{};
