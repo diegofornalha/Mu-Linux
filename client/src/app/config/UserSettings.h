@@ -177,7 +177,7 @@ public:
     // 0.97k; desde 1 los lados que no miran al sol se ven (render/BodyShading.h) y,
     // con WebGPU, la sombra plana es translúcida y lo oscuro se aclara.
     int GetBrightness() const { return m_Brightness; }
-    float BrightnessGain() const { static const float gain[4] = { 1.0f, 1.6f, 2.1f, 2.8f }; return gain[m_Brightness]; }
+    float BrightnessGain() const { static const float gain[4] = { 1.0f, 1.8f, 2.3f, 3.0f }; return gain[m_Brightness]; }
     void SetBrightness(int level);
     // [Window] Bloom: 0 apagado, 1 suave, 2 fuerte.
     int GetBloom() const { return m_Bloom; }

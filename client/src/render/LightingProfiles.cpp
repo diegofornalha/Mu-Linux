@@ -28,7 +28,7 @@ Look Interior()
     l.base[0] = 1.0f; l.base[1] = 0.80f;
     l.gain[0] = 1.2f; l.gain[1] = 2.0f;
     l.radius[0] = 1.4f; l.radius[1] = 1.8f;
-    l.lift = 2.2f;
+    l.lift = 1.6f;
     return l;
 }
 
@@ -53,7 +53,7 @@ Look Default(int map)
         return Interior();
     case MAP_LOST_TOWER: {   // la más oscura: el suelo está al 5 % de luz
         Look l = Interior();
-        l.lift = 3.7f;
+        l.lift = 2.8f;
         return l;
     }
     case MAP_DEVIAS: {     // frío, nublado

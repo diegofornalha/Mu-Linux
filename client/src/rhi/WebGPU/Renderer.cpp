@@ -219,11 +219,14 @@ fn sunShade(world: vec3f, normal: vec3f) -> f32 {
     let facing = smoothstep(-0.1, 0.35, dot(normal, SunDirection) * inverseSqrt(length2));
     return mix(1.0, shadowFactor(world), facing);
 }
-// Claridad (opción): sube lo oscuro y casi no toca lo claro, sin cambiar el tono.
-// Con 1.6, lo que está al 10 % pasa al 15 % y lo que está al 80 %, al 87 %.
+// Claridad (opción): sube lo oscuro y casi no toca lo claro, sin cambiar el tono; lo casi
+// negro, por lo menos al triple.  Con 1.8, el 5 % pasa al 12 %, el 10 % al 20 % y el 80 % al 88 %.
 fn lighten(c: vec3f) -> vec3f {
-    let gain = shadow.lighting.w;
-    return c * (gain / (1.0 + (gain - 1.0) * max(max(c.r, c.g), c.b)));
+    let level = shadow.lighting.w;
+    if (level <= 1.0) { return c; }
+    let top = max(max(c.r, c.g), c.b);
+    let gain = mix(level, max(level, 3.0), exp(-10.0 * top));
+    return c * (gain / (1.0 + (gain - 1.0) * top));
 }
 // Catmull-Rom con los 16 texels del nivel 0 (textureLoad: el 0.97k usa casi
 // siempre filtro nearest, así que el sampler no sirve para interpolar).
