@@ -428,6 +428,7 @@ int __cdecl Entity_SelectNearest(int param_1_int)
         {
             float box[12];
             memcpy(box, (const void*)&AsObject(ent)->OBB[0], sizeof(box));
+            if (AsObject(ent)->Kind == 1) FirstPerson::RaiseBox(AsCharacter(ent), box);   // DESVIACION
             if (!Collision_SegmentToOBB((float*)&CameraRayOriginX, (float*)&DAT_083a4110, box))
                 continue;
 

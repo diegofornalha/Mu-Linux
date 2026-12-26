@@ -7,10 +7,14 @@ y las flechas girando la cámara de afuera, que salen de acá.
 """
 import argparse
 from pathlib import Path
+import re
 import tempfile
 
 from CameraView import camera, plain
-from SceneObjectPointer import build_and_run
+from SceneObjectPointer import build_and_run, function, read_source
+
+# El corte del rayo del mouse con la caja de cada personaje.
+BOXES = ("Math_Fmin", "Math_Fmax", "Vec3_Cross", "Collision_ObbAxisOverlap", "Collision_SegmentToOBB")
 
 SERVICES = r'''
 char MouseOnWindow = 0;
@@ -402,6 +406,58 @@ void Targets()
     Require(TargetCost(5, 0, 90) < TargetCost(0, 5, 90) || TargetCost(0, 5, 90) < 0, "no gira con la vista");
 }
 
+// Por los ojos, el click le pega al jugador que está en la mira: de cerca, mirando derecho,
+// la caja del juego (Entity_Spawn.cpp) le queda por debajo.  De afuera es la del juego.
+void Rivals()
+{
+    PlaceHero(8000.0f, 8000.0f, 165.0f);
+    CHARACTER rival{};
+    float ahead[3], box[12];
+    auto place = [&](float tiles) {
+        const float side = std::sqrt(ahead[0] * ahead[0] + ahead[1] * ahead[1]);
+        const float made[12] = { 8000.0f + ahead[0] / side * tiles * 100.0f - 60.0f, 8000.0f + ahead[1] / side * tiles * 100.0f - 60.0f, 165.0f,
+                                 100, 0, 0, 0, 100, 0, 0, 0, 120 };
+        memcpy(box, made, sizeof(box));
+    };
+    auto hit = [&] {
+        float far[3];
+        for (int axis = 0; axis < 3; ++axis) far[axis] = CameraPosition[axis] + ahead[axis] * 5000.0f;
+        return Collision_SegmentToOBB(CameraPosition, far, box);
+    };
+    Forward(ahead); place(1);
+    FirstPerson::RaiseBox(&rival, box);
+    Require(box[11] == 120.0f, "de afuera la caja no es la del juego");
+
+    gCamera3D.SetView(CameraView::First);
+    Run(FirstPersonLook::Steps + 1);
+    Forward(ahead); place(1);
+    Require(!hit(), "la caja del juego ya alcanzaba de cerca: RaiseBox sobra");
+    // Como empieza la vista (8 grados hacia abajo) y derecho al frente, a pie y montado.
+    for (const float turn : { 0.0f, -8.0f }) {
+        input.y = turn * 10.0f;
+        Run(2);
+        Require(std::fabs(CameraAngle[0] + 82.0f - turn) < 0.01f, "no mira adonde se quería probar");
+        Forward(ahead);
+        for (const short helper : { 0, 818 })
+            for (float tiles = 1.0f; tiles <= 7.0f; tiles += 0.5f) {
+                rival.Helper.Type = helper;
+                place(tiles);
+                FirstPerson::RaiseBox(&rival, box);
+                Require(hit(), "el click le pasa por encima al que está en la mira");
+            }
+    }
+    // Por encima de la cabeza no hay nadie.
+    input.y = -300.0f;
+    Run(2);
+    Forward(ahead);
+    rival.Helper.Type = 0;
+    place(1);
+    FirstPerson::RaiseBox(&rival, box);
+    Require(!hit(), "la caja sigue por encima de la cabeza");
+    gCamera3D.SetView(CameraView::Near);
+    Run(FirstPersonLook::Steps + 2);
+}
+
 // Lo que rodea al héroe no llena la pantalla de luz, y lo que nace en él y se va no es
 // una pared pegada a los ojos.  De lejos, como siempre, y sin saltos en el medio.
 void Effects()
@@ -455,6 +511,7 @@ int main()
     Outside();
     Tour();
     Targets();
+    Rivals();
     Effects();
     Glows();
     std::printf("FirstPerson: %d entradas y salidas con la cámara de siempre intacta, vista, mouse, cámara de afuera, objetivos y efectos OK\n", rounds);
@@ -468,8 +525,9 @@ def main():
     parser.add_argument("--generator")
     args = parser.parse_args()
 
+    boxes = re.sub(r"\bdouble\s+(?=__cdecl Math_)", "float ", read_source("src/scenes/Scene_CharSelect_Nav.cpp"))
     source = (camera(SERVICES + plain("src/game/core/WalkDirection.h") + plain("src/render/FirstPerson.h"))
-              + plain("src/render/FirstPerson.cpp") + MAIN)
+              + plain("src/render/FirstPerson.cpp") + "\n".join(function(boxes, name) for name in BOXES) + MAIN)
     with tempfile.TemporaryDirectory(prefix="mu-first-person-") as temp:
         print(build_and_run(Path(temp) / "current", source, args), end="")
 

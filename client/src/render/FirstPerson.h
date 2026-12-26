@@ -16,6 +16,8 @@
 //
 // En la interfaz táctil no está: Z pasa de cerca a lejos.
 
+struct CHARACTER;
+
 namespace FirstPerson
 {
 // La cámara está en los ojos, o yendo o volviendo.
@@ -34,6 +36,10 @@ float* DimGlow(float* light, const float* position, float size);
 float BeamLeft(const float* from, const float* step);
 // El mouse mira: MouseX/MouseY están en la mira.
 bool Aiming();
+// La caja con que el mouse elige a un jugador (OBJECT::OBB) llega al pecho: alcanza mirando
+// desde arriba, pero por los ojos el click de cerca le pasa por encima del hombro.  Ahí la
+// sube hasta la cabeza.
+void RaiseBox(const CHARACTER* player, float* box);
 // Cuánto de la cámara es la de los ojos, 0..1, en el cuadro que se dibuja.
 float Weight();
 // El CameraAngle[2] que vale para caminar y apuntar.  Yendo o volviendo de los ojos,

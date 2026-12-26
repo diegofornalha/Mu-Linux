@@ -55,13 +55,18 @@ bool Possible()
         && gCamera3D.FirstPersonChosen();
 }
 
+float EyesAbove(const CHARACTER* character)
+{
+    const int helper = character->Helper.Type;
+    const bool mounted = (helper == 818 || helper == 819) && !character->SafeZone;
+    return mounted ? MountedEyeHeight : EyeHeight;
+}
+
 void EyeOf(const CHARACTER* hero, float* eye)
 {
-    const int helper = hero->Helper.Type;
-    const bool mounted = (helper == 818 || helper == 819) && !hero->SafeZone;
     eye[0] = hero->Object.Position[0];
     eye[1] = hero->Object.Position[1];
-    eye[2] = hero->Object.Position[2] + (mounted ? MountedEyeHeight : EyeHeight);
+    eye[2] = hero->Object.Position[2] + EyesAbove(hero);
 }
 
 void TurnWithMouse()
@@ -183,6 +188,12 @@ bool FirstPerson::PlaceOwnNumber(float* position)
 }
 
 bool FirstPerson::Aiming() { return s_mouse.state == s_mouse.Held; }
+
+// box: esquina y tres lados; box[11] es el alto.
+void FirstPerson::RaiseBox(const CHARACTER* player, float* box)
+{
+    if (Showing()) box[11] = EyesAbove(player) + AboveEyes;
+}
 
 float FirstPerson::ControlYaw()
 {

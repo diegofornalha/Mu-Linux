@@ -7,6 +7,8 @@ namespace FirstPersonLook
 {
 // Los ojos, sobre el piso que pisa el héroe; montado, más arriba.
 constexpr float EyeHeight = 150.0f, MountedEyeHeight = 200.0f;
+// De los ojos de un jugador a la punta de la cabeza.
+constexpr float AboveEyes = 20.0f;
 constexpr float Fov = 60.0f;
 // Cuánto se puede mirar hacia abajo (negativo: hacia arriba), en grados.
 constexpr float MinDown = -60.0f, MaxDown = 75.0f, StartDown = 8.0f;
