@@ -1095,7 +1095,11 @@ static int __fastcall ChatLB_hitTestInput(DWORD* self)
 
     // Condición de retorno #1: mouse adentro de la tira del botón de cerrar, en el borde
     // derecho (this[13]+this[11]-30, this[12]-6, 33, this[14]-2 con modo 2).
-    if (FUN_0040c490((int)self[13] + (int)self[11] - 30, (int)self[12] - 6,
+    // DESVIACION: sólo con la ventana del chat abierta.  Apagada, que es como empieza todo
+    // personaje, la barra no se dibuja, pero esa tira seguía tomando el mouse arriba de la
+    // pantalla: ahí el click no hacía caminar ni pegar.
+    if (g_bUseChatListBox &&
+        FUN_0040c490((int)self[13] + (int)self[11] - 30, (int)self[12] - 6,
                      33, (int)self[14] - 2, 2)) {
         return 1;
     }
