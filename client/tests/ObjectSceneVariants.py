@@ -60,6 +60,8 @@ int main(){
   SceneFlag=scene;gMapManager.current=map;nativePhase=false;calls.clear();
   Require(Reference(reinterpret_cast<UINT*>(legacy),type)==legacy);
   const auto referenceCalls=calls;Translate(legacy,expected+16);
+  // DESVIACION: el ring de Lorencia usa numeros de objeto que el original tenia libres; solo cambia la malla que brilla.
+  if(map==0&&(type==134||type==136||type==139))reinterpret_cast<OBJECT*>(expected+16)->BlendMesh=type==136?2:1;
   nativePhase=true;calls.clear();Require(Current(reinterpret_cast<UINT*>(object),type)==object);
   if(std::memcmp(expected,native,sizeof(native))||calls.size()!=referenceCalls.size()){
    std::fprintf(stderr,"CreateObject variante: scene=%d map=%d type=%d rot=%g ptr=%zu\n",scene,map,type,rotation,sizeof(void*));return 1;
